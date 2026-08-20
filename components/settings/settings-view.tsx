@@ -23,6 +23,7 @@ import {
 
 import { SignOutButton, useAuth } from "@/components/auth/auth-provider";
 import { MobilePageHeader } from "@/components/dashboard/home/mobile-page-header";
+import { CareProfileSummary } from "@/components/shared/care-profile-summary";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ const ROUTING_CATEGORIES: TaskCategory[] = [
 ];
 
 export function SettingsView() {
-  const { members, documents, loadCategories, mockMode, resetDemo, updateMemberPreferences } = useCareData();
+  const { members, documents, loadCategories, mockMode, recipient, resetDemo, updateMemberPreferences } = useCareData();
   const auth = useAuth();
   const home = useHomeState();
   const t = useT();
