@@ -83,7 +83,7 @@ async function readSupabaseAccessToken() {
 
 async function persistJson(path: string, body: unknown, method = "POST") {
   try {
-    await apiJson(path, { method: method as "POST" | "PATCH", body });
+    await apiJson(path, { method, body });
   } catch {
     // Supabase writes are best-effort from the demo client. The local state remains usable offline.
   }

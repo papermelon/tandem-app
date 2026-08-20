@@ -487,7 +487,8 @@ function TelegramConnectCard({
       const { response, payload } = await apiJson<TelegramLinkPayload>("/api/telegram/link", {
         method: "POST",
         bearerToken: token,
-        body: { careRecipientId }
+        body: { careRecipientId },
+        allowInvalidJson: true
       });
 
       if (!response.ok) {

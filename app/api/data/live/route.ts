@@ -8,7 +8,7 @@ import {
   mapCareSignalRow,
   mapDocumentRow,
   mapHandoverRow,
-  mapMemberRows,
+  mapCircleMemberRows,
   mapRecipientRow,
   mapTaskRow,
   mapTimelineRow
@@ -136,8 +136,8 @@ async function loadCircleData(
 
   const seed = createSeedData();
   const data: AppData = {
-    members: mapMemberRows(membersResult.data ?? []),
-    recipient: mapRecipientRow(recipientResult.data, { careProfile: seed.recipient.careProfile! }),
+    members: mapCircleMemberRows(membersResult.data ?? []),
+    recipient: mapRecipientRow(recipientResult.data, { careProfile: seed.recipient.careProfile }),
     timeline: (timelineResult.data ?? []).map(mapTimelineRow),
     tasks: (tasksResult.data ?? []).map(mapTaskRow),
     documents: (documentsResult.data ?? []).map(mapDocumentRow),

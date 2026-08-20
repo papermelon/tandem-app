@@ -23,15 +23,15 @@ export async function PATCH(
     }
 
     const row = dropUndefined({
-        name: patch.name,
-        age: patch.age,
-        context: patch.context,
-        address: patch.address,
-        relationship: patch.relationship,
-        country: patch.country,
-        phone: patch.phone,
-        care_profile: patch.careProfile,
-      });
+      name: patch.name,
+      age: patch.age,
+      context: patch.context,
+      address: patch.address,
+      relationship: patch.relationship,
+      country: patch.country,
+      phone: patch.phone,
+      care_profile: patch.careProfile
+    });
 
     const { error } = await supabase
       .from("care_recipients")

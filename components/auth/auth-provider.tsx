@@ -157,7 +157,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { response, payload } = await apiJson<{ message?: string; error?: string }>("/api/auth/invite", {
         method: "POST",
-        body: { email, name }
+        body: { email, name },
+        allowInvalidJson: true
       });
       return payload.message ?? payload.error ?? (response.ok ? "Invite sent." : "Could not send invite.");
     } catch {

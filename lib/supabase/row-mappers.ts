@@ -9,19 +9,19 @@ import type {
   TimelineItem
 } from "@/lib/types";
 
-type MemberUserRow = {
+export type FlatMemberRow = {
   id: string;
   name: string;
   role: string;
   avatar: string;
-  phone?: string | null;
-  is_default_caregiver?: boolean | null;
-  category_preferences?: FamilyMember["categoryPreferences"] | null;
-  load_capacity_pct?: number | null;
+  phone?: string;
+  is_default_caregiver?: boolean;
+  category_preferences?: FamilyMember["categoryPreferences"];
+  load_capacity_pct?: number;
 };
 
 export type CircleMemberRow = {
-  users?: MemberUserRow | MemberUserRow[] | null;
+  users?: FlatMemberRow | FlatMemberRow[] | null;
 };
 
 export type CareRecipientRow = {
@@ -38,33 +38,37 @@ export type CareRecipientRow = {
 };
 
 export function hasCareProfile(profile: unknown): profile is CareProfile {
-  return (
-    typeof profile === "object" &&
-    profile !== null &&
-    Array.isArray((profile as CareProfile).sections) &&
-    (profile as CareProfile).sections.length > 0
-  );
+  if (typeof profile !== "object" || profile === null || !("sections" in profile)) return false;
+  return Array.isArray(profile.sections) && profile.sections.length > 0;
 }
 
-export function mapMemberRow(row: CircleMemberRow | MemberUserRow): FamilyMember | null {
-  const user = "id" in row ? row : Array.isArray(row.users) ? row.users[0] : row.users;
-  if (!user) return null;
-
+export function mapFlatMemberRow(user: FlatMemberRow): FamilyMember {
   return {
     id: user.id,
     name: user.name,
     role: user.role,
     avatar: user.avatar,
-    phone: user.phone as string | undefined,
-    isDefaultCaregiver: user.is_default_caregiver as boolean | undefined,
+    phone: user.phone,
+    isDefaultCaregiver: user.is_default_caregiver,
     categoryPreferences: user.category_preferences ?? [],
     loadCapacityPct: user.load_capacity_pct ?? 100
   };
 }
 
-export function mapMemberRows(rows: CircleMemberRow[]) {
+export function mapFlatMemberRows(rows: FlatMemberRow[]) {
+  return rows.map(mapFlatMemberRow);
+}
+
+export function mapCircleMemberRow(row: CircleMemberRow): FamilyMember | null {
+  const user = Array.isArray(row.users) ? row.users[0] : row.users;
+  if (!user) return null;
+
+  return mapFlatMemberRow(user);
+}
+
+export function mapCircleMemberRows(rows: CircleMemberRow[]) {
   return rows.flatMap((row) => {
-    const member = mapMemberRow(row);
+    const member = mapCircleMemberRow(row);
     return member ? [member] : [];
   });
 }
@@ -72,7 +76,7 @@ export function mapMemberRows(rows: CircleMemberRow[]) {
 export function mapRecipientRow(
   row: CareRecipientRow,
   fallback: {
-    careProfile: CareProfile;
+    careProfile?: CareProfile;
     relationship?: string;
     country?: string;
     phone?: string;
@@ -99,9 +103,9 @@ export function mapTimelineRow(row: {
   description: string;
   author_id: string;
   timestamp: string;
-  linked_task_ids?: string[] | null;
-  linked_record_id?: string | null;
-  severity?: TimelineItem["severity"] | null;
+  linked_task_ids?: string[];
+  linked_record_id?: string;
+  severity?: TimelineItem["severity"];
 }): TimelineItem {
   return {
     id: row.id,
@@ -110,9 +114,9 @@ export function mapTimelineRow(row: {
     description: row.description,
     authorId: row.author_id,
     timestamp: row.timestamp,
-    linkedTaskIds: row.linked_task_ids as string[] | undefined,
-    linkedRecordId: row.linked_record_id as string | undefined,
-    severity: row.severity as TimelineItem["severity"]
+    linkedTaskIds: row.linked_task_ids,
+    linkedRecordId: row.linked_record_id,
+    severity: row.severity
   };
 }
 
@@ -120,25 +124,25 @@ export function mapTaskRow(row: {
   id: string;
   title: string;
   category: Task["category"];
-  assignee_id?: string | null;
+  assignee_id?: string;
   due_date: string;
   status: Task["status"];
   priority: Task["priority"];
-  linked_record_id?: string | null;
-  linked_timeline_id?: string | null;
-  notes?: string | null;
+  linked_record_id?: string;
+  linked_timeline_id?: string;
+  notes?: string;
 }): Task {
   return {
     id: row.id,
     title: row.title,
     category: row.category,
-    assigneeId: row.assignee_id as string | undefined,
+    assigneeId: row.assignee_id,
     dueDate: row.due_date,
     status: row.status,
     priority: row.priority,
-    linkedRecordId: row.linked_record_id as string | undefined,
-    linkedTimelineId: row.linked_timeline_id as string | undefined,
-    notes: row.notes as string | undefined
+    linkedRecordId: row.linked_record_id,
+    linkedTimelineId: row.linked_timeline_id,
+    notes: row.notes
   };
 }
 
@@ -149,10 +153,10 @@ export function mapDocumentRow(row: {
   summary: string;
   uploaded_by_id: string;
   uploaded_at: string;
-  storage_path?: string | null;
-  important_dates?: string[] | null;
-  institutions?: string[] | null;
-  care_items?: string[] | null;
+  storage_path?: string;
+  important_dates?: string[];
+  institutions?: string[];
+  care_items?: string[];
 }): DocumentRecord {
   return {
     id: row.id,
@@ -161,7 +165,7 @@ export function mapDocumentRow(row: {
     summary: row.summary,
     uploadedById: row.uploaded_by_id,
     uploadedAt: row.uploaded_at,
-    storagePath: row.storage_path as string | undefined,
+    storagePath: row.storage_path,
     importantDates: row.important_dates ?? [],
     institutions: row.institutions ?? [],
     careItems: row.care_items ?? []

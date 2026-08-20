@@ -6,7 +6,7 @@ import {
   mapCareSignalRow,
   mapDocumentRow,
   mapHandoverRow,
-  mapMemberRow,
+  mapFlatMemberRows,
   mapRecipientRow,
   mapTaskRow,
   mapTimelineRow
@@ -58,14 +58,10 @@ export async function GET() {
 
     const seed = createSeedData();
     const data: AppData = {
-      members: usersResult.data
-        ? usersResult.data
-            .map((user) => mapMemberRow(user))
-            .filter((user): user is NonNullable<typeof user> => Boolean(user))
-        : seed.members,
+      members: usersResult.data ? mapFlatMemberRows(usersResult.data) : seed.members,
       recipient: recipientsResult.data
         ? mapRecipientRow(recipientsResult.data, {
-            careProfile: seed.recipient.careProfile!,
+            careProfile: seed.recipient.careProfile,
             relationship: seed.recipient.relationship,
             country: seed.recipient.country,
             phone: seed.recipient.phone

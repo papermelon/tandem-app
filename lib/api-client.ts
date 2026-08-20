@@ -1,7 +1,8 @@
 type ApiJsonOptions<TBody> = {
-  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  method?: string;
   body?: TBody;
   bearerToken?: string;
+  allowInvalidJson?: boolean;
 };
 
 export async function apiJson<TResponse, TBody = unknown>(
@@ -18,6 +19,8 @@ export async function apiJson<TResponse, TBody = unknown>(
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     cache: "no-store"
   });
-  const payload = (await response.json().catch(() => ({}))) as TResponse;
+  const payload = (
+    options.allowInvalidJson ? await response.json().catch(() => ({})) : await response.json()
+  ) as TResponse;
   return { response, payload };
 }
