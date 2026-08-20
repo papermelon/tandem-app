@@ -1,6 +1,13 @@
 import type { CareRecipient, HandoverQRPayload } from "@/lib/types";
 
-const SHARED_SECRET = "tandem-handover-v1-shared-secret";
+/**
+ * The QR code is built and read entirely in the browser, so this key can only
+ * obfuscate the payload — it is not a confidentiality boundary. Deployments
+ * should still set their own value so codes are not portable between installs.
+ */
+const SHARED_SECRET = process.env.NEXT_PUBLIC_HANDOVER_QR_SECRET || "tandem-handover-local-dev";
+
+const QR_TTL_MS = 24 * 60 * 60 * 1000;
 
 function toBytes(s: string): Uint8Array<ArrayBuffer> {
   const src = new TextEncoder().encode(s);
@@ -82,14 +89,25 @@ export async function parseHandoverQR(raw: string): Promise<HandoverPlaintext> {
     throw new Error("Unsupported handover code version.");
   }
   const key = await deriveKey();
+  let plaintext: HandoverPlaintext;
   try {
     const plain = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: b64decode(envelope.iv) },
       key,
       b64decode(envelope.ciphertext),
     );
-    return JSON.parse(fromBytes(new Uint8Array(plain))) as HandoverPlaintext;
+    plaintext = JSON.parse(fromBytes(new Uint8Array(plain))) as HandoverPlaintext;
   } catch {
     throw new Error("Could not decrypt this handover code. It may be corrupt or from a different app.");
   }
+
+  if (!plaintext?.recipient?.id || typeof plaintext.recipient.name !== "string") {
+    throw new Error("This handover code is missing care recipient details.");
+  }
+
+  if (typeof plaintext.issuedAt !== "number" || Date.now() - plaintext.issuedAt > QR_TTL_MS) {
+    throw new Error("This handover code has expired. Ask for a fresh one.");
+  }
+
+  return plaintext;
 }

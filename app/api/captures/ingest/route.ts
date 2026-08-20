@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 
+import { authenticateApiRequest, requireCircleMembership } from "@/lib/api-auth";
 import { extractCareDocument, extractCareText } from "@/lib/ai/extract-care-document";
 import { extractCareVoice, voiceResultToExtraction } from "@/lib/ai/extract-care-voice";
 import { mockExtraction } from "@/lib/ai/mock";
 import { createCaptureFromExtraction } from "@/lib/captures";
 import { getErrorMessage } from "@/lib/error-message";
+import { assertUploadSize, clampText } from "@/lib/limits";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { CaptureSourceType, ExtractionResult, VoiceResult } from "@/lib/types";
 
@@ -45,10 +47,13 @@ async function uploadWebFile(file: File, buffer: Buffer, sourceType: CaptureSour
 }
 
 export async function POST(request: Request) {
+  const auth = await authenticateApiRequest(request);
+  if ("error" in auth) return auth.error;
+
   const formData = await request.formData();
   const requestedSourceType = String(formData.get("sourceType") ?? "text") as CaptureSourceType;
-  const context = String(formData.get("context") ?? "");
-  const text = String(formData.get("text") ?? "");
+  const context = clampText(String(formData.get("context") ?? ""));
+  const text = clampText(String(formData.get("text") ?? ""));
   const demo = String(formData.get("demo") ?? "") === "true";
   const careRecipientId = String(formData.get("careRecipientId") ?? "");
   const file = formData.get("file");
@@ -68,16 +73,16 @@ export async function POST(request: Request) {
     let voiceResult: VoiceResult | undefined;
     let careCircleId: string | undefined;
 
-    if (careRecipientId) {
-      const supabase = createSupabaseAdmin();
-      if (!supabase) throw new Error("Supabase server environment is not configured.");
-      const recipientResult = await supabase
+    if (auth.mode === "live" && careRecipientId) {
+      const recipientResult = await auth.actor.supabase
         .from("care_recipients")
         .select("care_circle_id")
         .eq("id", careRecipientId)
         .maybeSingle();
       if (recipientResult.error) throw recipientResult.error;
       careCircleId = recipientResult.data?.care_circle_id;
+      const denied = requireCircleMembership(auth.actor, careCircleId);
+      if (denied) return denied;
     }
 
     if (demo) {
@@ -85,6 +90,7 @@ export async function POST(request: Request) {
     } else if (file instanceof File && file.size > 0) {
       sourceType = sourceTypeFromFile(file);
       validateSourceFile(file, sourceType);
+      assertUploadSize(file);
 
       const buffer = Buffer.from(await file.arrayBuffer());
       originalFilePath = await uploadWebFile(file, buffer, sourceType);

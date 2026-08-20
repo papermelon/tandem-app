@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCareData } from "@/components/providers/care-data-provider";
+import { apiFetch } from "@/lib/api-client";
 import { categoryLabels } from "@/lib/labels";
 import { rankAssignees } from "@/lib/routing";
 import type { CaptureEvent, ExtractedItem, FamilyMember, RoutingCandidate, Task, TaskCategory, TaskPriority } from "@/lib/types";
@@ -39,7 +40,7 @@ export function InboxView() {
       const path = focusedCaptureId
         ? `/api/captures?capture=${encodeURIComponent(focusedCaptureId)}`
         : "/api/captures?status=pending_review";
-      const response = await fetch(path, { cache: "no-store" });
+      const response = await apiFetch(path, { cache: "no-store" });
       const payload = (await response.json()) as CapturesPayload;
       setCaptures(payload.captures ?? []);
       setError(payload.error ?? null);
@@ -66,7 +67,7 @@ export function InboxView() {
   async function approveCapture(captureId: string) {
     setBusyId(captureId);
     try {
-      await fetch(`/api/captures/${captureId}/approve`, { method: "POST" });
+      await apiFetch(`/api/captures/${captureId}/approve`, { method: "POST" });
       setCaptures((current) => current.filter((capture) => capture.id !== captureId));
     } finally {
       setBusyId(null);
@@ -76,7 +77,7 @@ export function InboxView() {
   async function ignoreCapture(captureId: string) {
     setBusyId(captureId);
     try {
-      await fetch(`/api/captures/${captureId}/ignore`, { method: "POST" });
+      await apiFetch(`/api/captures/${captureId}/ignore`, { method: "POST" });
       setCaptures((current) => current.filter((capture) => capture.id !== captureId));
     } finally {
       setBusyId(null);
@@ -302,7 +303,7 @@ function EditableExtractedItem({
   async function savePatch(nextDraft = draft) {
     setSaving(true);
     try {
-      await fetch(`/api/extracted-items/${item.id}`, {
+      await apiFetch(`/api/extracted-items/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

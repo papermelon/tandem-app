@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useCareData } from "@/components/providers/care-data-provider";
+import { apiFetch } from "@/lib/api-client";
 import { categoryLabels } from "@/lib/labels";
 import { normalizeDueDate } from "@/lib/task-utils";
 import type { MeetingResult } from "@/lib/types";
@@ -30,7 +31,7 @@ export function MeetingView() {
     setLoading(true);
     setSaved(false);
     try {
-      const response = await fetch("/api/ai/meeting", {
+      const response = await apiFetch("/api/ai/meeting", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notes })

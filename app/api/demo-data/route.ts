@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
+import { authenticateApiRequest } from "@/lib/api-auth";
 import { createSeedData } from "@/lib/seed-data";
-import { createSupabaseAdmin, hasSupabaseServerEnv } from "@/lib/supabase/server";
+import { hasSupabaseServerEnv } from "@/lib/supabase/server";
 import type { AppData, CareProfile } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -15,15 +16,18 @@ function hasCareProfile(profile: unknown): profile is CareProfile {
   );
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!hasSupabaseServerEnv()) {
     return NextResponse.json({ data: createSeedData(), mockMode: true });
   }
 
-  const supabase = createSupabaseAdmin();
-  if (!supabase) {
+  const auth = await authenticateApiRequest(request);
+  if ("error" in auth) return auth.error;
+  if (auth.mode === "mock") {
     return NextResponse.json({ data: createSeedData(), mockMode: true });
   }
+
+  const supabase = auth.actor.supabase;
 
   try {
     const [

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useCareData } from "@/components/providers/care-data-provider";
+import { apiFetch } from "@/lib/api-client";
 import { formatDay } from "@/lib/date";
 
 type ChatSource = {
@@ -53,7 +54,7 @@ export function CareHistoryChat() {
     setPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/ai/care-history-chat", {
+      const response = await apiFetch("/api/ai/care-history-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

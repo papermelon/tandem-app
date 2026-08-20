@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api-client";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { createExistingDemoHomeState, createFreshHomeState, writeHomeStateSnapshot } from "@/lib/home-state";
 import { clearCareDemoData, setForceDemoData } from "@/lib/demo-mode";
@@ -165,7 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const inviteWithEmail = React.useCallback(async ({ email, name }: { email: string; name?: string }) => {
     try {
-      const response = await fetch("/api/auth/invite", {
+      const response = await apiFetch("/api/auth/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, name }),

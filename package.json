@@ -16,7 +16,7 @@
     "class-variance-authority": "latest",
     "clsx": "latest",
     "lucide-react": "latest",
-    "next": "latest",
+    "next": "^16.3.1",
     "openai": "latest",
     "qrcode.react": "^4.2.0",
     "react": "latest",

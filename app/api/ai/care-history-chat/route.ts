@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { zodTextFormat } from "openai/helpers/zod";
 
+import { authenticateApiRequest } from "@/lib/api-auth";
 import { careHistoryChatSchema } from "@/lib/ai/schemas";
 import { getOpenAIClient, OPENAI_MODEL, parsedOutput } from "@/lib/ai/openai";
+import { clampText } from "@/lib/limits";
 
 export const runtime = "nodejs";
 
@@ -61,11 +63,14 @@ function mockAnswer(question: string, timeline: TimelineLite[] = []): CareHistor
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as {
+  const auth = await authenticateApiRequest(request);
+  if ("error" in auth) return auth.error;
+
+  const body = (await request.json().catch(() => ({}))) as {
     question?: string;
     data?: { timeline?: TimelineLite[]; recipient?: unknown; careSignals?: unknown };
   };
-  const question = String(body.question ?? "").trim();
+  const question = clampText(String(body.question ?? "").trim(), 2000);
   if (!question) {
     return NextResponse.json({ error: "Question required" }, { status: 400 });
   }

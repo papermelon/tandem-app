@@ -80,8 +80,19 @@ async function handleCallback(update: TelegramUpdate) {
   const [action, captureId] = callback.data.split(":");
   if (!captureId) return jsonOk();
 
+  const supabase = createSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase server environment is not configured.");
+
+  const link = await getTelegramLink(supabase, callback.from);
+  if (!link) {
+    await answerCallbackQuery(callback.id, "Connect Telegram from Tandem settings first.");
+    return jsonOk();
+  }
+
+  const careCircleIds = [link.careCircleId];
+
   if (action === "save") {
-    await approveCapture(captureId);
+    await approveCapture(captureId, careCircleIds);
     await answerCallbackQuery(callback.id, "Saved to Tandem.");
     if (callback.message) {
       await sendTelegramMessage({
@@ -92,7 +103,7 @@ async function handleCallback(update: TelegramUpdate) {
   }
 
   if (action === "ignore") {
-    await ignoreCapture(captureId);
+    await ignoreCapture(captureId, careCircleIds);
     await answerCallbackQuery(callback.id, "Ignored.");
     if (callback.message) {
       await sendTelegramMessage({ chatId: callback.message.chat.id, text: "Ignored. Nothing was saved to Tandem." });

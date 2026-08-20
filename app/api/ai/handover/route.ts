@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { zodTextFormat } from "openai/helpers/zod";
 
+import { authenticateApiRequest } from "@/lib/api-auth";
 import { handoverSchema } from "@/lib/ai/schemas";
 import { mockHandover } from "@/lib/ai/mock";
 import { getOpenAIClient, OPENAI_MODEL, parsedOutput } from "@/lib/ai/openai";
@@ -8,8 +9,11 @@ import { getOpenAIClient, OPENAI_MODEL, parsedOutput } from "@/lib/ai/openai";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const rangeLabel = String(body.rangeLabel ?? "Next 7 days");
+  const auth = await authenticateApiRequest(request);
+  if ("error" in auth) return auth.error;
+
+  const body = await request.json().catch(() => ({}));
+  const rangeLabel = String(body.rangeLabel ?? "Next 7 days").slice(0, 200);
   const client = getOpenAIClient();
 
   if (!client) {

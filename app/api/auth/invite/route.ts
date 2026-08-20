@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 
-import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { authenticateApiRequest } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const supabase = createSupabaseAdmin();
-  if (!supabase) {
+  const auth = await authenticateApiRequest(request);
+  if ("error" in auth) return auth.error;
+
+  if (auth.mode === "mock") {
     return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   }
+
+  const supabase = auth.actor.supabase;
 
   const body = (await request.json().catch(() => ({}))) as { email?: string; name?: string };
   const email = body.email?.trim();
