@@ -7,13 +7,13 @@ function dropUndefined<T extends Record<string, unknown>>(value: T) {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
 }
 
-export async function persistDocument(document: DocumentRecord) {
+export async function persistDocument(document: DocumentRecord, careCircleId = CARE_CIRCLE_ID) {
   const supabase = createSupabaseAdmin();
   if (!supabase) return false;
 
   const { error } = await supabase.from("documents").upsert({
     id: document.id,
-    care_circle_id: CARE_CIRCLE_ID,
+    care_circle_id: careCircleId,
     document_type: document.documentType,
     title: document.title,
     summary: document.summary,
@@ -29,7 +29,7 @@ export async function persistDocument(document: DocumentRecord) {
   return true;
 }
 
-export async function persistTasks(tasks: Task[]) {
+export async function persistTasks(tasks: Task[], careCircleId = CARE_CIRCLE_ID) {
   const supabase = createSupabaseAdmin();
   if (!supabase) return false;
 
@@ -37,7 +37,7 @@ export async function persistTasks(tasks: Task[]) {
     tasks.map((task) =>
       dropUndefined({
         id: task.id,
-        care_circle_id: CARE_CIRCLE_ID,
+        care_circle_id: careCircleId,
         title: task.title,
         category: task.category,
         assignee_id: task.assigneeId,
@@ -55,7 +55,11 @@ export async function persistTasks(tasks: Task[]) {
   return true;
 }
 
-export async function updatePersistedTask(taskId: string, patch: Partial<Task>) {
+export async function updatePersistedTask(
+  taskId: string,
+  patch: Partial<Task>,
+  careCircleId = CARE_CIRCLE_ID
+) {
   const supabase = createSupabaseAdmin();
   if (!supabase) return false;
 
@@ -75,20 +79,21 @@ export async function updatePersistedTask(taskId: string, patch: Partial<Task>) 
         updated_at: new Date().toISOString()
       })
     )
-    .eq("id", taskId);
+    .eq("id", taskId)
+    .eq("care_circle_id", careCircleId);
 
   if (error) throw error;
   return true;
 }
 
-export async function persistTimelineItem(item: TimelineItem) {
+export async function persistTimelineItem(item: TimelineItem, careCircleId = CARE_CIRCLE_ID) {
   const supabase = createSupabaseAdmin();
   if (!supabase) return false;
 
   const { error } = await supabase.from("timeline_items").upsert(
     dropUndefined({
       id: item.id,
-      care_circle_id: CARE_CIRCLE_ID,
+      care_circle_id: careCircleId,
       type: item.type,
       title: item.title,
       description: item.description,
@@ -104,13 +109,13 @@ export async function persistTimelineItem(item: TimelineItem) {
   return true;
 }
 
-export async function persistHandover(handover: Handover) {
+export async function persistHandover(handover: Handover, careCircleId = CARE_CIRCLE_ID) {
   const supabase = createSupabaseAdmin();
   if (!supabase) return false;
 
   const { error } = await supabase.from("handovers").upsert({
     id: handover.id,
-    care_circle_id: CARE_CIRCLE_ID,
+    care_circle_id: careCircleId,
     created_at: handover.createdAt,
     range_label: handover.rangeLabel,
     current_situation: handover.currentSituation,

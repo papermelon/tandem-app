@@ -126,6 +126,18 @@ export async function linkTelegramUserFromToken(
   }
 
   const now = new Date().toISOString();
+  const claimed = await supabase
+    .from("telegram_link_tokens")
+    .update({ used_at: now })
+    .eq("token", trimmed)
+    .is("used_at", null)
+    .select("token")
+    .maybeSingle();
+
+  if (claimed.error || !claimed.data) {
+    return { ok: false as const, text: "That Telegram link has already been used. Please create a new one in Tandem." };
+  }
+
   const { error: upsertError } = await supabase.from("telegram_users").upsert(
     {
       telegram_user_id: telegramId,
@@ -142,10 +154,9 @@ export async function linkTelegramUserFromToken(
   );
 
   if (upsertError) {
+    await supabase.from("telegram_link_tokens").update({ used_at: null }).eq("token", trimmed);
     return { ok: false as const, text: "Tandem could not link Telegram yet. Please try again." };
   }
-
-  await supabase.from("telegram_link_tokens").update({ used_at: now }).eq("token", trimmed);
 
   let recipientName: string | undefined;
   if (row.care_recipient_id) {

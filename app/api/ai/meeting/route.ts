@@ -1,16 +1,21 @@
 import { NextResponse } from "next/server";
 import { zodTextFormat } from "openai/helpers/zod";
 
+import { authenticateApiRequest } from "@/lib/api-auth";
 import { meetingSchema } from "@/lib/ai/schemas";
 import { mockMeeting } from "@/lib/ai/mock";
 import { getOpenAIClient, OPENAI_MODEL, parsedOutput } from "@/lib/ai/openai";
+import { clampText } from "@/lib/limits";
 import type { MeetingResult } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const notes = String(body.notes ?? "");
+  const auth = await authenticateApiRequest(request);
+  if ("error" in auth) return auth.error;
+
+  const body = await request.json().catch(() => ({}));
+  const notes = clampText(String(body.notes ?? ""));
   const client = getOpenAIClient();
 
   if (!client || notes.trim().length < 20) {

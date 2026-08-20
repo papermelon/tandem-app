@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch } from "@/lib/api-client";
 import { categoryLabels } from "@/lib/labels";
 import type { ExtractionResult, VoiceResult } from "@/lib/types";
 
@@ -96,7 +97,7 @@ function ImageCapture() {
     if (useMock) formData.append("demo", "true");
 
     try {
-      const response = await fetch("/api/captures/ingest", { method: "POST", body: formData });
+      const response = await apiFetch("/api/captures/ingest", { method: "POST", body: formData });
       const payload = (await response.json()) as CaptureIngestPayload;
       if (!response.ok || !payload.ok || !payload.result || !payload.captureId || !payload.reviewUrl) {
         throw new Error(payload.error || "Could not create a review item.");
@@ -267,7 +268,7 @@ function VoiceCapture() {
     formData.append("sourceType", "voice");
 
     try {
-      const response = await fetch("/api/captures/ingest", { method: "POST", body: formData });
+      const response = await apiFetch("/api/captures/ingest", { method: "POST", body: formData });
       const payload = (await response.json()) as CaptureIngestPayload;
       if (!response.ok || !payload.ok || !payload.voiceResult || !payload.captureId || !payload.reviewUrl) {
         throw new Error(payload.error || "Could not create a voice review item.");

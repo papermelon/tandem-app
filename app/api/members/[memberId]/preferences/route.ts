@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { authenticateApiRequest, forbidden } from "@/lib/api-auth";
 import type { TaskCategory } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -19,16 +19,39 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ memberId: string }> }
 ) {
+  const auth = await authenticateApiRequest(request);
+  if ("error" in auth) return auth.error;
+
   const { memberId } = await params;
-  const body = (await request.json()) as {
+  const body = (await request.json().catch(() => ({}))) as {
     categoryPreferences?: string[];
     loadCapacityPct?: number;
   };
 
-  const supabase = createSupabaseAdmin();
-  if (!supabase) {
+  if (auth.mode === "mock") {
     // Mock mode — provider persists locally.
     return NextResponse.json({ ok: true, mode: "mock" });
+  }
+
+  const { supabase, careCircleIds } = auth.actor;
+
+  if (careCircleIds.length === 0) {
+    return forbidden("Join a care space before updating caregiver preferences.");
+  }
+
+  const sharedCircle = await supabase
+    .from("circle_members")
+    .select("id")
+    .eq("user_id", memberId)
+    .in("care_circle_id", careCircleIds)
+    .maybeSingle();
+
+  if (sharedCircle.error) {
+    return NextResponse.json({ ok: false, error: sharedCircle.error.message }, { status: 500 });
+  }
+
+  if (!sharedCircle.data) {
+    return forbidden("That caregiver is not in your care space.");
   }
 
   const patch: Record<string, unknown> = {};

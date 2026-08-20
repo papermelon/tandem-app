@@ -8,10 +8,10 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch, readSupabaseAccessToken } from "@/lib/api-client";
 import { computeCareLoadCategories } from "@/lib/care-load";
 import { CARE_DEMO_STORAGE_KEY, shouldForceDemoData } from "@/lib/demo-mode";
 import { createSeedData } from "@/lib/seed-data";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type {
   AppData,
   CareRecipient,
@@ -85,16 +85,9 @@ function renameDefaultCaregiver(data: AppData, name: string): AppData {
   };
 }
 
-async function readSupabaseAccessToken() {
-  const supabase = createBrowserSupabaseClient();
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
-}
-
 async function persistJson(path: string, body: unknown, method = "POST") {
   try {
-    await fetch(path, {
+    await apiFetch(path, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)

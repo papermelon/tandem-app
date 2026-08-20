@@ -21,8 +21,10 @@ test("allowed user list is optional and trims comma-separated ids", () => {
   assert.equal(isAllowedTelegramUser(undefined, "456, 123"), false);
 });
 
-test("telegram secret is optional but enforced when configured", () => {
-  assert.equal(verifyTelegramSecretHeader(null, undefined), true);
+test("telegram secret is required and enforced", () => {
+  assert.equal(verifyTelegramSecretHeader(null, undefined), false);
+  assert.equal(verifyTelegramSecretHeader("secret", undefined), false);
+  assert.equal(verifyTelegramSecretHeader("secret", ""), false);
   assert.equal(verifyTelegramSecretHeader("secret", "secret"), true);
   assert.equal(verifyTelegramSecretHeader("wrong", "secret"), false);
   assert.equal(verifyTelegramSecretHeader(null, "secret"), false);

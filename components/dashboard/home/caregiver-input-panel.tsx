@@ -7,6 +7,7 @@ import { Check, ImageIcon, Loader2, Paperclip, Send, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch } from "@/lib/api-client";
 import type { CareRecipient } from "@/lib/types";
 
 type CaptureIngestPayload = {
@@ -53,7 +54,7 @@ export function CaregiverInputPanel({ patient }: Props) {
     if (file) formData.append("file", file);
 
     try {
-      const response = await fetch("/api/captures/ingest", { method: "POST", body: formData });
+      const response = await apiFetch("/api/captures/ingest", { method: "POST", body: formData });
       const payload = (await response.json()) as CaptureIngestPayload;
       if (!response.ok || !payload.ok || !payload.reviewUrl) {
         throw new Error(payload.error || "Could not share this update.");

@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 import type { CaptureSourceType, ExtractionResult } from "../types";
 import type { TelegramMessage } from "./bot";
 
@@ -44,12 +46,23 @@ export function isAllowedTelegramUser(userId?: number, rawAllowedUserIds = proce
   return userId ? allowed.includes(String(userId)) : false;
 }
 
+/**
+ * The webhook is only reachable by Telegram when the secret header matches, so
+ * an unset secret has to reject every request instead of accepting all of them.
+ */
 export function verifyTelegramSecretHeader(
   secretHeader: string | null,
   expected = process.env.TELEGRAM_WEBHOOK_SECRET
 ) {
-  if (!expected) return true;
-  return secretHeader === expected;
+  if (!expected || !secretHeader) return false;
+  return timingSafeEqualStrings(secretHeader, expected);
+}
+
+function timingSafeEqualStrings(a: string, b: string) {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
 }
 
 export function safeFileName(fileName: string) {

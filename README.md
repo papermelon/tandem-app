@@ -35,6 +35,14 @@ SUPABASE_SERVICE_ROLE_KEY=
 OPENAI_API_KEY=
 ```
 
+Handover QR codes are encrypted with a key derived from a shared secret. Set your own so codes are not portable between deployments:
+
+```bash
+NEXT_PUBLIC_HANDOVER_QR_SECRET=
+```
+
+Because the QR code is produced and read in the browser, this key is visible to clients: treat it as obfuscation, not confidentiality. Codes expire 24 hours after they are issued.
+
 Optional model overrides:
 
 ```bash
@@ -53,9 +61,12 @@ TELEGRAM_BOT_USERNAME=
 ```
 
 For Vercel, set `NEXT_PUBLIC_APP_URL` to the production URL. `TELEGRAM_ALLOWED_USER_IDS` is optional; when set, use comma-separated Telegram numeric user IDs to keep the bot private.
+`TELEGRAM_WEBHOOK_SECRET` is required: the webhook rejects every request when it is unset.
 `TELEGRAM_BOT_USERNAME` is optional; Tandem can derive it from `TELEGRAM_BOT_TOKEN`, but setting it avoids an extra Bot API lookup when generating connect links.
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code. Tandem only uses it inside server routes.
+
+When Supabase is configured, every `/api` route that touches the service-role client requires a Supabase bearer token and only reads or writes care circles the caller belongs to. Requests without a valid session get `401`; requests for another circle get `403`.
 
 ## Supabase
 

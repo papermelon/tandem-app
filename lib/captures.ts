@@ -210,14 +210,17 @@ export async function createCaptureFromExtraction(input: {
   return captureId;
 }
 
-export async function listCaptureEvents(status = "pending_review"): Promise<CaptureEvent[]> {
+export async function listCaptureEvents(
+  status = "pending_review",
+  careCircleIds: string[] = [CARE_CIRCLE_ID]
+): Promise<CaptureEvent[]> {
   const supabase = createSupabaseAdmin();
-  if (!supabase) return [];
+  if (!supabase || careCircleIds.length === 0) return [];
 
   const { data, error } = await supabase
     .from("capture_events")
     .select("*")
-    .eq("care_circle_id", CARE_CIRCLE_ID)
+    .in("care_circle_id", careCircleIds)
     .eq("status", status)
     .order("created_at", { ascending: false });
 
@@ -263,14 +266,18 @@ export async function listCaptureEvents(status = "pending_review"): Promise<Capt
   );
 }
 
-export async function listCaptureEventsByIds(captureIds: string[]): Promise<CaptureEvent[]> {
+export async function listCaptureEventsByIds(
+  captureIds: string[],
+  careCircleIds: string[] = [CARE_CIRCLE_ID]
+): Promise<CaptureEvent[]> {
   const supabase = createSupabaseAdmin();
-  if (!supabase || captureIds.length === 0) return [];
+  if (!supabase || captureIds.length === 0 || careCircleIds.length === 0) return [];
 
   const { data, error } = await supabase
     .from("capture_events")
     .select("*")
     .in("id", captureIds)
+    .in("care_circle_id", careCircleIds)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
@@ -315,9 +322,30 @@ export async function listCaptureEventsByIds(captureIds: string[]): Promise<Capt
   );
 }
 
-export async function ignoreCapture(captureId: string) {
+/** Throws unless the capture belongs to one of `careCircleIds`. */
+async function assertCaptureInCircles(
+  supabase: NonNullable<ReturnType<typeof createSupabaseAdmin>>,
+  captureId: string,
+  careCircleIds: string[]
+) {
+  const { data, error } = await supabase
+    .from("capture_events")
+    .select("care_circle_id")
+    .eq("id", captureId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Capture not found.");
+  if (!careCircleIds.includes(data.care_circle_id as string)) {
+    throw new Error("Capture not found.");
+  }
+}
+
+export async function ignoreCapture(captureId: string, careCircleIds: string[] = [CARE_CIRCLE_ID]) {
   const supabase = createSupabaseAdmin();
   if (!supabase) throw new Error("Supabase server environment is not configured.");
+
+  await assertCaptureInCircles(supabase, captureId, careCircleIds);
 
   const now = new Date().toISOString();
   const [captureResult, itemsResult] = await Promise.all([
@@ -329,9 +357,11 @@ export async function ignoreCapture(captureId: string) {
   if (itemsResult.error) throw itemsResult.error;
 }
 
-export async function approveCapture(captureId: string) {
+export async function approveCapture(captureId: string, careCircleIds: string[] = [CARE_CIRCLE_ID]) {
   const supabase = createSupabaseAdmin();
   if (!supabase) throw new Error("Supabase server environment is not configured.");
+
+  await assertCaptureInCircles(supabase, captureId, careCircleIds);
 
   const { data: capture, error } = await supabase
     .from("capture_events")
@@ -430,10 +460,22 @@ export async function updateExtractedItem(
     priority?: string;
     category?: string;
     status?: "pending" | "approved" | "deleted";
-  }
+  },
+  careCircleIds: string[] = [CARE_CIRCLE_ID]
 ) {
   const supabase = createSupabaseAdmin();
   if (!supabase) throw new Error("Supabase server environment is not configured.");
+
+  const item = await supabase
+    .from("extracted_items")
+    .select("care_circle_id")
+    .eq("id", itemId)
+    .maybeSingle();
+
+  if (item.error) throw item.error;
+  if (!item.data || !careCircleIds.includes(item.data.care_circle_id as string)) {
+    throw new Error("Item not found.");
+  }
 
   const { error } = await supabase
     .from("extracted_items")
