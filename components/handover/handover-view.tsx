@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCareData } from "@/components/providers/care-data-provider";
 import type { Handover, Task } from "@/lib/types";
+import { makeId } from "@/lib/id";
+import { readJson, removeStorage, writeJson } from "@/lib/local-storage";
 import { cn } from "@/lib/utils";
 
 type HandoverReceipt = {
@@ -37,14 +39,6 @@ type HandoverSession = {
 
 const checklistTemplate = ["Medication", "Mobility", "Mood", "Where supplies are"];
 const storageKeyPrefix = "tandem-trust-bridge-handover-v1";
-
-function makeId(prefix: string) {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-  }
-
-  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function makeToken(circleId: string) {
   const suffix = makeId("scan").replace("scan-", "").toUpperCase();
@@ -82,24 +76,15 @@ export function HandoverView() {
   const storageKey = `${storageKeyPrefix}:${data.recipient.id}`;
 
   React.useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      const parsed = raw ? (JSON.parse(raw) as HandoverSession) : null;
-      setHandover(parsed?.careRecipientId === data.recipient.id ? parsed : null);
-      setScanToken("");
-    } catch {
-      setHandover(null);
-      setScanToken("");
-    }
+    const parsed = readJson<HandoverSession>(storageKey);
+    setHandover(parsed?.careRecipientId === data.recipient.id ? parsed : null);
+    setScanToken("");
   }, [data.recipient.id, storageKey]);
 
   React.useEffect(() => {
     if (!handover) return;
 
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(handover));
-    } catch {
-    }
+    writeJson(storageKey, handover);
   }, [handover, storageKey]);
 
   const leadCaregiverId = data.memberIdByName("lead caregiver") ?? "rachel";
@@ -248,10 +233,7 @@ export function HandoverView() {
     setHandover(null);
     setScanToken("");
     setScanError("");
-    try {
-      window.localStorage.removeItem(storageKey);
-    } catch {
-    }
+    removeStorage(storageKey);
   }
 
   return (

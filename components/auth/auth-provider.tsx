@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { apiJson } from "@/lib/api-client";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { createExistingDemoHomeState, createFreshHomeState, writeHomeStateSnapshot } from "@/lib/home-state";
 import { clearCareDemoData, setForceDemoData } from "@/lib/demo-mode";
+import { getUserDisplayName } from "@/lib/user-utils";
+import { readJson, removeStorage, writeJson } from "@/lib/local-storage";
 
 type AuthProfile = {
   id: string;
@@ -30,22 +33,15 @@ const AUTH_STORAGE_KEY = "tandem-auth-profile-v1";
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
 function readStoredProfile() {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as AuthProfile) : null;
-  } catch {
-    return null;
-  }
+  return readJson<AuthProfile>(AUTH_STORAGE_KEY);
 }
 
 function writeStoredProfile(profile: AuthProfile | null) {
-  if (typeof window === "undefined") return;
   if (profile) {
-    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(profile));
+    writeJson(AUTH_STORAGE_KEY, profile);
     return;
   }
-  window.localStorage.removeItem(AUTH_STORAGE_KEY);
+  removeStorage(AUTH_STORAGE_KEY);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -81,10 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const name =
-        typeof user.user_metadata?.name === "string" && user.user_metadata.name.trim()
-          ? user.user_metadata.name.trim()
-          : user.email?.split("@")[0] ?? "Caregiver";
+      const name = getUserDisplayName(user, { preserveEmptyEmailLocalPart: true });
 
       const nextProfile: AuthProfile = {
         id: user.id,
@@ -104,10 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       supabase?.auth.onAuthStateChange((_event, session) => {
         const user = session?.user;
         if (!user) return;
-        const name =
-          typeof user.user_metadata?.name === "string" && user.user_metadata.name.trim()
-            ? user.user_metadata.name.trim()
-            : user.email?.split("@")[0] ?? "Caregiver";
+        const name = getUserDisplayName(user, { preserveEmptyEmailLocalPart: true });
         const nextProfile: AuthProfile = {
           id: user.id,
           name,
@@ -165,12 +155,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const inviteWithEmail = React.useCallback(async ({ email, name }: { email: string; name?: string }) => {
     try {
-      const response = await fetch("/api/auth/invite", {
+      const { response, payload } = await apiJson<{ message?: string; error?: string }>("/api/auth/invite", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, name }),
+        body: { email, name }
       });
-      const payload = (await response.json().catch(() => ({}))) as { message?: string; error?: string };
       return payload.message ?? payload.error ?? (response.ok ? "Invite sent." : "Could not send invite.");
     } catch {
       return "Could not send invite.";
@@ -205,13 +193,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 async function bootstrapSupabaseProfile(accessToken: string, name: string) {
   try {
-    await fetch("/api/auth/profile", {
+    await apiJson("/api/auth/profile", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ name }),
+      bearerToken: accessToken,
+      body: { name }
     });
   } catch {
     // Auth still works if profile bootstrap is unavailable; demo data remains usable.

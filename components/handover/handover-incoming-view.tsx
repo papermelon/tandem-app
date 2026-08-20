@@ -21,8 +21,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { cn } from "@/lib/utils";
-import { formatDay } from "@/lib/date";
+import { formatDay, formatRemaining } from "@/lib/date";
 import type { HandoverAcknowledgments, HandoverSession } from "@/lib/types";
+import { useNow } from "@/lib/use-now";
 
 const TABS = [
   { key: "briefing", label: "Briefing", icon: FileText },
@@ -34,24 +35,12 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
-function formatRemaining(ms: number) {
-  if (ms <= 0) return "Expired";
-  const mins = Math.floor(ms / 60000);
-  const secs = Math.floor((ms % 60000) / 1000);
-  return `${mins}m ${secs.toString().padStart(2, "0")}s`;
-}
-
 export function HandoverIncomingView({ session }: { session: HandoverSession }) {
   const data = useCareData();
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<TabKey>("briefing");
-  const [now, setNow] = React.useState(() => Date.now());
+  const now = useNow();
   const [submitting, setSubmitting] = React.useState(false);
-
-  React.useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const expiresIn = new Date(session.expiresAt).getTime() - now;
   const expired = expiresIn <= 0 || session.status === "expired";

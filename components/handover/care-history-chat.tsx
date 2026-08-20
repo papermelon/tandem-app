@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useCareData } from "@/components/providers/care-data-provider";
+import { apiJson } from "@/lib/api-client";
 import { formatDay } from "@/lib/date";
+import { makeId } from "@/lib/id";
 
 type ChatSource = {
   timeline_item_id?: string;
@@ -34,13 +36,6 @@ const SUGGESTED_QUESTIONS = [
   "Has there been any recent concern?"
 ];
 
-function makeId() {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID().slice(0, 8);
-  }
-  return Math.random().toString(36).slice(2, 10);
-}
-
 export function CareHistoryChat() {
   const data = useCareData();
   const [question, setQuestion] = React.useState("");
@@ -53,10 +48,12 @@ export function CareHistoryChat() {
     setPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/ai/care-history-chat", {
+      const { response, payload } = await apiJson<{
+        result: { answer: string; sources: ChatSource[]; confidence: ChatExchange["confidence"] };
+        mode: "openai" | "mock";
+      }>("/api/ai/care-history-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           question: text,
           data: {
             recipient: data.recipient,
@@ -64,15 +61,11 @@ export function CareHistoryChat() {
             careSignals: data.careSignals,
             members: data.members
           }
-        })
+        }
       });
       if (!response.ok) {
         throw new Error("Chat request failed");
       }
-      const payload = (await response.json()) as {
-        result: { answer: string; sources: ChatSource[]; confidence: ChatExchange["confidence"] };
-        mode: "openai" | "mock";
-      };
       setExchanges((prev) => [
         ...prev,
         {

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useCareData } from "@/components/providers/care-data-provider";
 import { useHomeState } from "@/lib/home-state";
+import { getErrorMessage } from "@/lib/error-message";
 import { useT } from "@/lib/i18n";
 import { parseHandoverQR, type HandoverPlaintext } from "@/lib/qr-handover";
 import type { CareRecipient } from "@/lib/types";
@@ -61,7 +62,7 @@ export function HomeView() {
       const payload = await parseHandoverQR(raw);
       setPendingImport(payload);
     } catch (e) {
-      setScanError(e instanceof Error ? e.message : "Couldn't decode QR.");
+      setScanError(getErrorMessage(e, "Couldn't decode QR."));
     }
   };
 

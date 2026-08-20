@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { mockCaregiver, mockPatients } from "@/lib/home-mock-data";
+import { readJson, removeStorage, writeJson } from "@/lib/local-storage";
 import type { CaregiverProfile, CareRecipient } from "@/lib/types";
 
 export const HOME_STORAGE_KEY = "tandem-home-state-v1";
@@ -74,25 +75,13 @@ export function writeHomeStateSnapshot(state: HomeState) {
 }
 
 function read(): HomeState {
-  if (typeof window === "undefined") return defaultState;
-  try {
-    const raw = window.localStorage.getItem(HOME_STORAGE_KEY);
-    if (!raw) return defaultState;
-    const parsed = JSON.parse(raw) as HomeState;
-    if (!parsed.caregiver || !Array.isArray(parsed.patients)) return defaultState;
-    return normalizeState(parsed);
-  } catch {
-    return defaultState;
-  }
+  const parsed = readJson<HomeState>(HOME_STORAGE_KEY);
+  if (!parsed || !parsed.caregiver || !Array.isArray(parsed.patients)) return defaultState;
+  return normalizeState(parsed);
 }
 
 function write(state: HomeState) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // best-effort; localStorage may be disabled in private mode
-  }
+  writeJson(HOME_STORAGE_KEY, state);
 }
 
 export function useHomeState() {
@@ -245,7 +234,7 @@ export function useHomeState() {
 
   const resetHome = React.useCallback(() => {
     if (typeof window !== "undefined") {
-      window.localStorage.removeItem(HOME_STORAGE_KEY);
+      removeStorage(HOME_STORAGE_KEY);
     }
     setState(defaultState);
   }, []);

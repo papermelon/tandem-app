@@ -9,15 +9,9 @@ import type {
   Task,
   TimelineItem
 } from "@/lib/types";
+import { makeId } from "@/lib/id";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function makeId(prefix: string) {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function withinDays(value: string, days: number, direction: "past" | "future") {
   const ts = new Date(value).getTime();

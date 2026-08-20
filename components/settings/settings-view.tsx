@@ -23,6 +23,7 @@ import {
 
 import { SignOutButton, useAuth } from "@/components/auth/auth-provider";
 import { MobilePageHeader } from "@/components/dashboard/home/mobile-page-header";
+import { CareProfileSummary } from "@/components/shared/care-profile-summary";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { useCareData } from "@/components/providers/care-data-provider";
 import { summarizeMemberLoad } from "@/lib/care-load";
+import { apiJson } from "@/lib/api-client";
 import { clearCareDemoData, setForceDemoData, shouldForceDemoData } from "@/lib/demo-mode";
 import { createExistingDemoHomeState, createFreshHomeState, useHomeState, writeHomeStateSnapshot } from "@/lib/home-state";
 import { useT } from "@/lib/i18n";
@@ -50,7 +52,7 @@ const ROUTING_CATEGORIES: TaskCategory[] = [
 ];
 
 export function SettingsView() {
-  const { members, documents, loadCategories, mockMode, resetDemo, updateMemberPreferences } = useCareData();
+  const { members, documents, loadCategories, mockMode, recipient, resetDemo, updateMemberPreferences } = useCareData();
   const auth = useAuth();
   const home = useHomeState();
   const t = useT();
@@ -482,15 +484,11 @@ function TelegramConnectCard({
         return;
       }
 
-      const response = await fetch("/api/telegram/link", {
+      const { response, payload } = await apiJson<TelegramLinkPayload>("/api/telegram/link", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ careRecipientId })
+        bearerToken: token,
+        body: { careRecipientId }
       });
-      const payload = (await response.json().catch(() => ({}))) as TelegramLinkPayload;
 
       if (!response.ok) {
         setMessage(payload.error ?? "Could not create a Telegram link.");
