@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --import jiti/register --test lib/routing.test.ts lib/telegram/*.test.ts",
+    "test": "node scripts/run-tests.mjs",
+    "test:coverage": "node scripts/run-tests.mjs --experimental-test-coverage",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
