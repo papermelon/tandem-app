@@ -7,6 +7,7 @@ import { Check, ImageIcon, Loader2, Paperclip, Send, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { getErrorMessage } from "@/lib/error-message";
 import type { CareRecipient } from "@/lib/types";
 
 type CaptureIngestPayload = {
@@ -64,7 +65,7 @@ export function CaregiverInputPanel({ patient }: Props) {
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not share this update.");
+      setError(getErrorMessage(err, "Could not share this update."));
     } finally {
       setLoading(false);
     }

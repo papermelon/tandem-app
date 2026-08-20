@@ -1,4 +1,6 @@
 import type { HomeState } from "@/lib/home-state";
+import { HOME_STORAGE_KEY } from "@/lib/home-state";
+import { readJson, writeJson } from "@/lib/local-storage";
 
 export type PhotoAdapter = {
   upload: (file: File) => Promise<string>;
@@ -8,8 +10,6 @@ export type HomeStateAdapter = {
   load: () => Promise<HomeState | null>;
   save: (state: HomeState) => Promise<void>;
 };
-
-const HOME_STORAGE_KEY = "tandem-home-state-v1";
 
 const fileToDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -40,21 +40,10 @@ export function getPhotoAdapter(): PhotoAdapter {
 
 export const localStorageHomeAdapter: HomeStateAdapter = {
   async load() {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = window.localStorage.getItem(HOME_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as HomeState) : null;
-    } catch {
-      return null;
-    }
+    return readJson<HomeState>(HOME_STORAGE_KEY);
   },
   async save(state) {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // best-effort
-    }
+    writeJson(HOME_STORAGE_KEY, state);
   },
 };
 

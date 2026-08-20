@@ -2,18 +2,18 @@ import { NextResponse } from "next/server";
 
 import { createSeedData } from "@/lib/seed-data";
 import { createSupabaseAdmin, hasSupabaseServerEnv } from "@/lib/supabase/server";
-import type { AppData, CareProfile } from "@/lib/types";
+import {
+  mapCareSignalRow,
+  mapDocumentRow,
+  mapHandoverRow,
+  mapFlatMemberRows,
+  mapRecipientRow,
+  mapTaskRow,
+  mapTimelineRow
+} from "@/lib/supabase/row-mappers";
+import type { AppData } from "@/lib/types";
 
 export const runtime = "nodejs";
-
-function hasCareProfile(profile: unknown): profile is CareProfile {
-  return (
-    typeof profile === "object" &&
-    profile !== null &&
-    Array.isArray((profile as CareProfile).sections) &&
-    (profile as CareProfile).sections.length > 0
-  );
-}
 
 export async function GET() {
   if (!hasSupabaseServerEnv()) {
@@ -57,87 +57,21 @@ export async function GET() {
     }
 
     const seed = createSeedData();
-    const recipientCareProfile = recipientsResult.data?.care_profile;
     const data: AppData = {
-      members: (usersResult.data ?? seed.members).map((user) => ({
-        id: user.id,
-        name: user.name,
-        role: user.role,
-        avatar: user.avatar,
-        phone: user.phone,
-        isDefaultCaregiver: user.is_default_caregiver,
-        categoryPreferences: user.category_preferences ?? [],
-        loadCapacityPct: user.load_capacity_pct ?? 100
-      })),
+      members: usersResult.data ? mapFlatMemberRows(usersResult.data) : seed.members,
       recipient: recipientsResult.data
-        ? {
-            id: recipientsResult.data.id,
-            name: recipientsResult.data.name,
-            age: recipientsResult.data.age,
-            context: recipientsResult.data.context,
-            address: recipientsResult.data.address,
-            careCircleId: recipientsResult.data.care_circle_id,
-            relationship: recipientsResult.data.relationship ?? seed.recipient.relationship,
-            country: recipientsResult.data.country ?? seed.recipient.country,
-            phone: recipientsResult.data.phone ?? seed.recipient.phone,
-            careProfile: hasCareProfile(recipientCareProfile) ? recipientCareProfile : seed.recipient.careProfile
-          }
+        ? mapRecipientRow(recipientsResult.data, {
+            careProfile: seed.recipient.careProfile,
+            relationship: seed.recipient.relationship,
+            country: seed.recipient.country,
+            phone: seed.recipient.phone
+          })
         : seed.recipient,
-      timeline: (timelineResult.data ?? []).map((item) => ({
-        id: item.id,
-        type: item.type,
-        title: item.title,
-        description: item.description,
-        authorId: item.author_id,
-        timestamp: item.timestamp,
-        linkedTaskIds: item.linked_task_ids,
-        linkedRecordId: item.linked_record_id,
-        severity: item.severity
-      })),
-      tasks: (tasksResult.data ?? []).map((task) => ({
-        id: task.id,
-        title: task.title,
-        category: task.category,
-        assigneeId: task.assignee_id,
-        dueDate: task.due_date,
-        status: task.status,
-        priority: task.priority,
-        linkedRecordId: task.linked_record_id,
-        linkedTimelineId: task.linked_timeline_id,
-        notes: task.notes
-      })),
-      documents: (documentsResult.data ?? []).map((document) => ({
-        id: document.id,
-        documentType: document.document_type,
-        title: document.title,
-        summary: document.summary,
-        uploadedById: document.uploaded_by_id,
-        uploadedAt: document.uploaded_at,
-        storagePath: document.storage_path,
-        importantDates: document.important_dates ?? [],
-        institutions: document.institutions ?? [],
-        careItems: document.care_items ?? []
-      })),
-      careSignals: (signalsResult.data ?? []).map((signal) => ({
-        id: signal.id,
-        label: signal.label,
-        description: signal.description,
-        timestamp: signal.timestamp,
-        severity: signal.severity
-      })),
-      handovers: (handoversResult.data ?? []).map((handover) => ({
-        id: handover.id,
-        createdAt: handover.created_at,
-        rangeLabel: handover.range_label,
-        currentSituation: handover.current_situation,
-        upcomingAppointments: handover.upcoming_appointments ?? [],
-        activeTasks: handover.active_tasks ?? [],
-        medicationReminders: handover.medication_reminders ?? [],
-        unresolvedAdmin: handover.unresolved_admin ?? [],
-        recentConcerns: handover.recent_concerns ?? [],
-        whoIsDoingWhat: handover.who_is_doing_what ?? [],
-        suggestedNextActions: handover.suggested_next_actions ?? []
-      })),
+      timeline: (timelineResult.data ?? []).map(mapTimelineRow),
+      tasks: (tasksResult.data ?? []).map(mapTaskRow),
+      documents: (documentsResult.data ?? []).map(mapDocumentRow),
+      careSignals: (signalsResult.data ?? []).map(mapCareSignalRow),
+      handovers: (handoversResult.data ?? []).map(mapHandoverRow),
       handoverSessions: seed.handoverSessions,
       loadCategories: seed.loadCategories
     };

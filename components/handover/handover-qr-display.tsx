@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { HandoverAcknowledgments, HandoverSession } from "@/lib/types";
+import { formatRemaining } from "@/lib/date";
+import { useNow } from "@/lib/use-now";
 
 const ACK_LABELS: Array<{ key: keyof HandoverAcknowledgments; label: string }> = [
   { key: "briefing", label: "Briefing" },
@@ -20,23 +22,11 @@ const ACK_LABELS: Array<{ key: keyof HandoverAcknowledgments; label: string }> =
   { key: "checklist", label: "Checklist" }
 ];
 
-function formatRemaining(ms: number) {
-  if (ms <= 0) return "Expired";
-  const mins = Math.floor(ms / 60000);
-  const secs = Math.floor((ms % 60000) / 1000);
-  return `${mins}m ${secs.toString().padStart(2, "0")}s`;
-}
-
 export function HandoverQrDisplay({ session }: { session: HandoverSession }) {
   const { updateHandoverSession } = useCareData();
   const router = useRouter();
-  const [now, setNow] = React.useState(() => Date.now());
+  const now = useNow();
   const [copied, setCopied] = React.useState(false);
-
-  React.useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const expiresIn = new Date(session.expiresAt).getTime() - now;
   const expired = expiresIn <= 0;

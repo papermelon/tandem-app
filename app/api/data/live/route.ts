@@ -2,8 +2,20 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 
 import { createSeedData } from "@/lib/seed-data";
+import { getErrorMessage } from "@/lib/error-message";
+import { getInitials, getUserDisplayName } from "@/lib/user-utils";
+import {
+  mapCareSignalRow,
+  mapDocumentRow,
+  mapHandoverRow,
+  mapCircleMemberRows,
+  mapRecipientRow,
+  mapTaskRow,
+  mapTimelineRow
+} from "@/lib/supabase/row-mappers";
+import { requireAuthenticatedUser } from "@/lib/supabase/auth";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
-import type { AppData, CareProfile } from "@/lib/types";
+import type { AppData } from "@/lib/types";
 
 export const runtime = "nodejs";
 
@@ -16,49 +28,17 @@ type RecipientDraft = {
   address?: string;
 };
 
-function hasCareProfile(profile: unknown): profile is CareProfile {
-  return (
-    typeof profile === "object" &&
-    profile !== null &&
-    Array.isArray((profile as CareProfile).sections) &&
-    (profile as CareProfile).sections.length > 0
-  );
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "C";
-}
-
 async function getSignedInProfile(request: Request) {
-  const supabase = createSupabaseAdmin();
-  if (!supabase) {
-    return { error: NextResponse.json({ error: "Supabase is not configured" }, { status: 503 }) };
-  }
+  const session = await requireAuthenticatedUser(request, createSupabaseAdmin());
+  if ("error" in session) return session;
 
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) {
-    return { error: NextResponse.json({ error: "Missing bearer token" }, { status: 401 }) };
-  }
-
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) {
-    return { error: NextResponse.json({ error: "Invalid session" }, { status: 401 }) };
-  }
-
-  const displayName =
-    (typeof data.user.user_metadata?.name === "string" && data.user.user_metadata.name.trim()) ||
-    data.user.email?.split("@")[0] ||
-    "Caregiver";
+  const { supabase, user } = session;
+  const displayName = getUserDisplayName(user);
 
   const existing = await supabase
     .from("users")
     .select("id, name, role, avatar, phone, is_default_caregiver")
-    .eq("auth_user_id", data.user.id)
+    .eq("auth_user_id", user.id)
     .maybeSingle();
 
   if (existing.error) {
@@ -72,11 +52,11 @@ async function getSignedInProfile(request: Request) {
   const inserted = await supabase
     .from("users")
     .insert({
-      id: `user-${data.user.id.slice(0, 8)}`,
-      auth_user_id: data.user.id,
+      id: `user-${user.id.slice(0, 8)}`,
+      auth_user_id: user.id,
       name: displayName,
       role: "Family caregiver",
-      avatar: initials(displayName),
+      avatar: getInitials(displayName),
       is_default_caregiver: true
     })
     .select("id, name, role, avatar, phone, is_default_caregiver")
@@ -155,89 +135,14 @@ async function loadCircleData(
   }
 
   const seed = createSeedData();
-  const recipientCareProfile = recipientResult.data.care_profile;
   const data: AppData = {
-    members: (membersResult.data ?? []).flatMap((row) => {
-      const user = Array.isArray(row.users) ? row.users[0] : row.users;
-      if (!user) return [];
-      return {
-        id: user.id,
-        name: user.name,
-        role: user.role,
-        avatar: user.avatar,
-        phone: user.phone,
-        isDefaultCaregiver: user.is_default_caregiver,
-        categoryPreferences: user.category_preferences ?? [],
-        loadCapacityPct: user.load_capacity_pct ?? 100
-      };
-    }),
-    recipient: {
-      id: recipientResult.data.id,
-      name: recipientResult.data.name,
-      age: recipientResult.data.age,
-      context: recipientResult.data.context,
-      address: recipientResult.data.address,
-      careCircleId: recipientResult.data.care_circle_id,
-      relationship: recipientResult.data.relationship ?? undefined,
-      country: recipientResult.data.country ?? undefined,
-      phone: recipientResult.data.phone ?? undefined,
-      careProfile: hasCareProfile(recipientCareProfile) ? recipientCareProfile : seed.recipient.careProfile
-    },
-    timeline: (timelineResult.data ?? []).map((item) => ({
-      id: item.id,
-      type: item.type,
-      title: item.title,
-      description: item.description,
-      authorId: item.author_id,
-      timestamp: item.timestamp,
-      linkedTaskIds: item.linked_task_ids,
-      linkedRecordId: item.linked_record_id,
-      severity: item.severity
-    })),
-    tasks: (tasksResult.data ?? []).map((task) => ({
-      id: task.id,
-      title: task.title,
-      category: task.category,
-      assigneeId: task.assignee_id,
-      dueDate: task.due_date,
-      status: task.status,
-      priority: task.priority,
-      linkedRecordId: task.linked_record_id,
-      linkedTimelineId: task.linked_timeline_id,
-      notes: task.notes
-    })),
-    documents: (documentsResult.data ?? []).map((document) => ({
-      id: document.id,
-      documentType: document.document_type,
-      title: document.title,
-      summary: document.summary,
-      uploadedById: document.uploaded_by_id,
-      uploadedAt: document.uploaded_at,
-      storagePath: document.storage_path,
-      importantDates: document.important_dates ?? [],
-      institutions: document.institutions ?? [],
-      careItems: document.care_items ?? []
-    })),
-    careSignals: (signalsResult.data ?? []).map((signal) => ({
-      id: signal.id,
-      label: signal.label,
-      description: signal.description,
-      timestamp: signal.timestamp,
-      severity: signal.severity
-    })),
-    handovers: (handoversResult.data ?? []).map((handover) => ({
-      id: handover.id,
-      createdAt: handover.created_at,
-      rangeLabel: handover.range_label,
-      currentSituation: handover.current_situation,
-      upcomingAppointments: handover.upcoming_appointments ?? [],
-      activeTasks: handover.active_tasks ?? [],
-      medicationReminders: handover.medication_reminders ?? [],
-      unresolvedAdmin: handover.unresolved_admin ?? [],
-      recentConcerns: handover.recent_concerns ?? [],
-      whoIsDoingWhat: handover.who_is_doing_what ?? [],
-      suggestedNextActions: handover.suggested_next_actions ?? []
-    })),
+    members: mapCircleMemberRows(membersResult.data ?? []),
+    recipient: mapRecipientRow(recipientResult.data, { careProfile: seed.recipient.careProfile }),
+    timeline: (timelineResult.data ?? []).map(mapTimelineRow),
+    tasks: (tasksResult.data ?? []).map(mapTaskRow),
+    documents: (documentsResult.data ?? []).map(mapDocumentRow),
+    careSignals: (signalsResult.data ?? []).map(mapCareSignalRow),
+    handovers: (handoversResult.data ?? []).map(mapHandoverRow),
     handoverSessions: seed.handoverSessions,
     loadCategories: seed.loadCategories
   };
@@ -254,7 +159,7 @@ export async function GET(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Could not load live care data" },
+      { error: getErrorMessage(error, "Could not load live care data") },
       { status: 500 }
     );
   }
@@ -324,7 +229,7 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Created circle but could not reload live care data" },
+      { error: getErrorMessage(error, "Created circle but could not reload live care data") },
       { status: 500 }
     );
   }

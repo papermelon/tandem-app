@@ -8,8 +8,12 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { apiJson } from "@/lib/api-client";
 import { computeCareLoadCategories } from "@/lib/care-load";
 import { CARE_DEMO_STORAGE_KEY, shouldForceDemoData } from "@/lib/demo-mode";
+import { getErrorMessage } from "@/lib/error-message";
+import { makeId } from "@/lib/id";
+import { readJson, removeStorage, writeJson } from "@/lib/local-storage";
 import { createSeedData } from "@/lib/seed-data";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type {
@@ -48,23 +52,8 @@ type CareDataContextValue = AppData & {
 
 const CareDataContext = React.createContext<CareDataContextValue | null>(null);
 
-function makeId(prefix: string) {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-  }
-
-  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 function readStoredState() {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const raw = window.localStorage.getItem(CARE_DEMO_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as AppData) : null;
-  } catch {
-    return null;
-  }
+  return readJson<AppData>(CARE_DEMO_STORAGE_KEY);
 }
 
 function renameDefaultCaregiver(data: AppData, name: string): AppData {
@@ -94,11 +83,7 @@ async function readSupabaseAccessToken() {
 
 async function persistJson(path: string, body: unknown, method = "POST") {
   try {
-    await fetch(path, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
+    await apiJson(path, { method, body });
   } catch {
     // Supabase writes are best-effort from the demo client. The local state remains usable offline.
   }
@@ -131,32 +116,31 @@ export function CareDataProvider({ children }: { children: React.ReactNode }) {
     readSupabaseAccessToken()
       .then((token) => {
         if (!token) throw new Error("Missing Supabase session. Sign out and sign in again.");
-        return fetch("/api/data/live", {
-          headers: { Authorization: `Bearer ${token}` }
+        return apiJson<{ data?: AppData; needsOnboarding?: boolean; error?: string }>("/api/data/live", {
+          bearerToken: token
         });
       })
-      .then(async (response) => {
-        const payload = (await response.json()) as { data?: AppData; needsOnboarding?: boolean; error?: string };
+      .then(({ response, payload }) => {
         if (!response.ok) throw new Error(payload.error ?? "Could not load live care data");
         if (cancelled) return;
 
         if (payload.data && !payload.needsOnboarding) {
           setData(payload.data);
           setNeedsOnboarding(false);
-          window.localStorage.removeItem(CARE_DEMO_STORAGE_KEY);
+          removeStorage(CARE_DEMO_STORAGE_KEY);
           return;
         }
 
         setData(null);
         setNeedsOnboarding(true);
-        window.localStorage.removeItem(CARE_DEMO_STORAGE_KEY);
+        removeStorage(CARE_DEMO_STORAGE_KEY);
       })
       .catch((error) => {
         if (cancelled) return;
         setData(null);
         setMockMode(false);
         setNeedsOnboarding(true);
-        setLiveError(error instanceof Error ? error.message : "Could not load live care data");
+        setLiveError(getErrorMessage(error, "Could not load live care data"));
       });
 
     return () => {
@@ -167,11 +151,7 @@ export function CareDataProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!data || !mockMode) return;
 
-    try {
-      window.localStorage.setItem(CARE_DEMO_STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // Local storage is a convenience for the demo, not a hard dependency.
-    }
+    writeJson(CARE_DEMO_STORAGE_KEY, data);
   }, [data, mockMode]);
 
   const memberName = React.useCallback(
@@ -402,7 +382,7 @@ export function CareDataProvider({ children }: { children: React.ReactNode }) {
 
   const resetDemo = React.useCallback((caregiverName?: string) => {
     const seed = createSeedData(caregiverName || auth.profile?.name || "Caregiver");
-    window.localStorage.removeItem(CARE_DEMO_STORAGE_KEY);
+    removeStorage(CARE_DEMO_STORAGE_KEY);
     setData(seed);
     setMockMode(true);
     setNeedsOnboarding(false);
@@ -525,13 +505,10 @@ function LiveOnboarding({
       const token = await readSupabaseAccessToken();
       if (!token) throw new Error("Missing Supabase session. Sign out and sign in again.");
 
-      const response = await fetch("/api/data/live", {
+      const { response, payload } = await apiJson<{ data?: AppData; error?: string }>("/api/data/live", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
+        bearerToken: token,
+        body: {
           recipient: {
             name: name.trim(),
             age: Number(age) || 0,
@@ -544,15 +521,14 @@ function LiveOnboarding({
             .split(/[,\n]/)
             .map((email) => email.trim())
             .filter(Boolean)
-        })
+        }
       });
-      const payload = (await response.json()) as { data?: AppData; error?: string };
       if (!response.ok || !payload.data) {
         throw new Error(payload.error ?? "Could not create care space");
       }
       onCreated(payload.data);
     } catch (caught) {
-      setMessage(caught instanceof Error ? caught.message : "Could not create care space");
+      setMessage(getErrorMessage(caught, "Could not create care space"));
     } finally {
       setSubmitting(false);
     }

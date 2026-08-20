@@ -1,4 +1,5 @@
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { makeId } from "@/lib/id";
 import { applyRoutingForCapture, recordReassignment } from "@/lib/routing-server";
 import { asTaskCategory, asTaskPriority, normalizeDueDate } from "@/lib/task-utils";
 import type { CaptureEvent, CaptureSourceType, ExtractedItem, ExtractionResult } from "@/lib/types";
@@ -41,10 +42,6 @@ type CaptureRow = {
   updated_at: string;
   extracted_items?: ExtractedItemRow[] | null;
 };
-
-function makeId(prefix: string) {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-}
 
 function dropUndefined<T extends Record<string, unknown>>(value: T) {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
@@ -155,6 +152,49 @@ async function signedUrl(storagePath?: string | null) {
   return data?.signedUrl;
 }
 
+async function hydrateCaptureRows(
+  supabase: NonNullable<ReturnType<typeof createSupabaseAdmin>>,
+  captureRows: CaptureRow[]
+) {
+  const captureIds = captureRows.map((row) => row.id);
+  let itemsByCaptureId = new Map<string, ExtractedItemRow[]>();
+
+  if (captureIds.length > 0) {
+    const itemsResult = await supabase.from("extracted_items").select("*").in("capture_event_id", captureIds);
+    if (itemsResult.error) throw itemsResult.error;
+
+    itemsByCaptureId = ((itemsResult.data ?? []) as ExtractedItemRow[]).reduce((items, row) => {
+      const rows = items.get(row.capture_event_id) ?? [];
+      rows.push(row);
+      items.set(row.capture_event_id, rows);
+      return items;
+    }, new Map<string, ExtractedItemRow[]>());
+  }
+
+  return Promise.all(
+    captureRows.map(async (row) => ({
+      id: row.id,
+      platform: row.platform,
+      sourceType: row.source_type,
+      senderName: row.sender_name ?? undefined,
+      platformSenderId: row.platform_sender_id ?? undefined,
+      platformMessageId: row.platform_message_id ?? undefined,
+      originalFilePath: row.original_file_path ?? undefined,
+      originalFileUrl: await signedUrl(row.original_file_path),
+      originalFileName: row.original_file_name ?? undefined,
+      originalFileMimeType: row.original_file_mime_type ?? undefined,
+      rawText: row.raw_text ?? undefined,
+      extractedText: row.extracted_text ?? undefined,
+      aiSummary: row.ai_summary ?? undefined,
+      status: row.status,
+      extractionJson: row.extraction_json ?? undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      items: (itemsByCaptureId.get(row.id) ?? []).map(mapExtractedItem)
+    }))
+  );
+}
+
 export async function createCaptureFromExtraction(input: {
   platform: "telegram" | "web";
   sourceType: CaptureSourceType;
@@ -223,44 +263,7 @@ export async function listCaptureEvents(status = "pending_review"): Promise<Capt
 
   if (error) throw error;
 
-  const captureRows = (data ?? []) as CaptureRow[];
-  const captureIds = captureRows.map((row) => row.id);
-  let itemsByCaptureId = new Map<string, ExtractedItemRow[]>();
-
-  if (captureIds.length > 0) {
-    const itemsResult = await supabase.from("extracted_items").select("*").in("capture_event_id", captureIds);
-    if (itemsResult.error) throw itemsResult.error;
-
-    itemsByCaptureId = ((itemsResult.data ?? []) as ExtractedItemRow[]).reduce((items, row) => {
-      const rows = items.get(row.capture_event_id) ?? [];
-      rows.push(row);
-      items.set(row.capture_event_id, rows);
-      return items;
-    }, new Map<string, ExtractedItemRow[]>());
-  }
-
-  return Promise.all(
-    captureRows.map(async (row) => ({
-      id: row.id,
-      platform: row.platform,
-      sourceType: row.source_type,
-      senderName: row.sender_name ?? undefined,
-      platformSenderId: row.platform_sender_id ?? undefined,
-      platformMessageId: row.platform_message_id ?? undefined,
-      originalFilePath: row.original_file_path ?? undefined,
-      originalFileUrl: await signedUrl(row.original_file_path),
-      originalFileName: row.original_file_name ?? undefined,
-      originalFileMimeType: row.original_file_mime_type ?? undefined,
-      rawText: row.raw_text ?? undefined,
-      extractedText: row.extracted_text ?? undefined,
-      aiSummary: row.ai_summary ?? undefined,
-      status: row.status,
-      extractionJson: row.extraction_json ?? undefined,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      items: (itemsByCaptureId.get(row.id) ?? []).map(mapExtractedItem)
-    }))
-  );
+  return hydrateCaptureRows(supabase, (data ?? []) as CaptureRow[]);
 }
 
 export async function listCaptureEventsByIds(captureIds: string[]): Promise<CaptureEvent[]> {
@@ -275,44 +278,7 @@ export async function listCaptureEventsByIds(captureIds: string[]): Promise<Capt
 
   if (error) throw error;
 
-  const captureRows = (data ?? []) as CaptureRow[];
-  const ids = captureRows.map((row) => row.id);
-  let itemsByCaptureId = new Map<string, ExtractedItemRow[]>();
-
-  if (ids.length > 0) {
-    const itemsResult = await supabase.from("extracted_items").select("*").in("capture_event_id", ids);
-    if (itemsResult.error) throw itemsResult.error;
-
-    itemsByCaptureId = ((itemsResult.data ?? []) as ExtractedItemRow[]).reduce((items, row) => {
-      const rows = items.get(row.capture_event_id) ?? [];
-      rows.push(row);
-      items.set(row.capture_event_id, rows);
-      return items;
-    }, new Map<string, ExtractedItemRow[]>());
-  }
-
-  return Promise.all(
-    captureRows.map(async (row) => ({
-      id: row.id,
-      platform: row.platform,
-      sourceType: row.source_type,
-      senderName: row.sender_name ?? undefined,
-      platformSenderId: row.platform_sender_id ?? undefined,
-      platformMessageId: row.platform_message_id ?? undefined,
-      originalFilePath: row.original_file_path ?? undefined,
-      originalFileUrl: await signedUrl(row.original_file_path),
-      originalFileName: row.original_file_name ?? undefined,
-      originalFileMimeType: row.original_file_mime_type ?? undefined,
-      rawText: row.raw_text ?? undefined,
-      extractedText: row.extracted_text ?? undefined,
-      aiSummary: row.ai_summary ?? undefined,
-      status: row.status,
-      extractionJson: row.extraction_json ?? undefined,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      items: (itemsByCaptureId.get(row.id) ?? []).map(mapExtractedItem)
-    }))
-  );
+  return hydrateCaptureRows(supabase, (data ?? []) as CaptureRow[]);
 }
 
 export async function ignoreCapture(captureId: string) {

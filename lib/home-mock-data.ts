@@ -1,4 +1,5 @@
 import type { CareRecipient, CaregiverProfile } from "@/lib/types";
+import { ahMuayCareProfile } from "@/lib/ah-muay-care-profile";
 
 export const mockCaregiver: CaregiverProfile = {
   id: "caregiver-default",
@@ -18,32 +19,7 @@ export const mockPatients: CareRecipient[] = [
     relationship: "Mother",
     country: "Singapore",
     phone: "+65 8123 4567",
-    careProfile: {
-      summary: "Quick reference for meals, mobility, and daily safety checks.",
-      updatedAt: "today",
-      sections: [
-        {
-          label: "Food texture",
-          value: "Soft foods preferred",
-          notes: ["Avoid hard or crunchy food unless someone is supervising.", "Cut meat and fruit into small pieces."]
-        },
-        {
-          label: "Drinks",
-          value: "Warm water or milo",
-          notes: ["Encourage small sips during meals."]
-        },
-        {
-          label: "Mobility",
-          value: "Use walking stick outside",
-          notes: ["Hold her arm on stairs or wet floors."]
-        },
-        {
-          label: "Watch for",
-          value: "Dizziness, missed meals, new confusion",
-          notes: ["Add a note if symptoms appear after medication."]
-        }
-      ]
-    }
+    careProfile: ahMuayCareProfile
   },
   {
     id: "recipient-grandma",

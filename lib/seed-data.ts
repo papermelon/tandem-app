@@ -1,4 +1,5 @@
 import { offsetDate } from "@/lib/date";
+import { ahMuayCareProfile } from "@/lib/ah-muay-care-profile";
 import { computeCareLoadCategories } from "@/lib/care-load";
 import { defaultPermissions } from "@/lib/permissions";
 import type {
@@ -418,32 +419,7 @@ export function createSeedData(caregiverName = "Rachel"): AppData {
         { name: "Ming", relationship: "Son", phone: "+65 9111 2233" },
         { name: "Lina", relationship: "Daughter", phone: "+65 9222 3344" }
       ],
-      careProfile: {
-        summary: "Quick reference for meals, mobility, and daily safety checks.",
-        updatedAt: "today",
-        sections: [
-          {
-            label: "Food texture",
-            value: "Soft foods preferred",
-            notes: ["Avoid hard or crunchy food unless someone is supervising.", "Cut meat and fruit into small pieces."]
-          },
-          {
-            label: "Drinks",
-            value: "Warm water or milo",
-            notes: ["Encourage small sips during meals."]
-          },
-          {
-            label: "Mobility",
-            value: "Use walking stick outside",
-            notes: ["Hold her arm on stairs or wet floors."]
-          },
-          {
-            label: "Watch for",
-            value: "Dizziness, missed meals, new confusion",
-            notes: ["Add a note if symptoms appear after medication."]
-          }
-        ]
-      }
+      careProfile: ahMuayCareProfile
     },
     tasks,
     timeline,

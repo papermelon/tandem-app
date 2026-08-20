@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { categoryLabels } from "@/lib/labels";
+import { getErrorMessage } from "@/lib/error-message";
 import type { ExtractionResult, VoiceResult } from "@/lib/types";
 
 type Mode = "image" | "voice";
@@ -106,7 +107,7 @@ function ImageCapture() {
       setCaptureId(payload.captureId);
       setReviewUrl(payload.reviewUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create a review item.");
+      setError(getErrorMessage(err, "Could not create a review item."));
     } finally {
       setLoading(false);
     }
@@ -277,7 +278,7 @@ function VoiceCapture() {
       setCaptureId(payload.captureId);
       setReviewUrl(payload.reviewUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create a voice review item.");
+      setError(getErrorMessage(err, "Could not create a voice review item."));
     } finally {
       setLoading(false);
     }

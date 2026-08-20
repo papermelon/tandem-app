@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCareData } from "@/components/providers/care-data-provider";
 import { categoryLabels } from "@/lib/labels";
 import { normalizeDueDate } from "@/lib/task-utils";
+import { apiJson } from "@/lib/api-client";
 import type { MeetingResult } from "@/lib/types";
 
 function sampleNotes(leadName: string) {
@@ -30,12 +31,10 @@ export function MeetingView() {
     setLoading(true);
     setSaved(false);
     try {
-      const response = await fetch("/api/ai/meeting", {
+      const { payload } = await apiJson<{ result: MeetingResult; mode: "mock" | "openai" }>("/api/ai/meeting", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes })
+        body: { notes }
       });
-      const payload = (await response.json()) as { result: MeetingResult; mode: "mock" | "openai" };
       setResult(payload.result);
       setMode(payload.mode);
     } finally {
