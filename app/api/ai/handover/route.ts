@@ -38,7 +38,8 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ result: parsedOutput(response), mode: "openai" });
-  } catch {
+  } catch (error) {
+    console.error("Handover generation failed; falling back to mock", error);
     return NextResponse.json({ result: mockHandover(rangeLabel), mode: "mock" });
   }
 }

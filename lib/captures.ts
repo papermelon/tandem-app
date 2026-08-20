@@ -203,8 +203,9 @@ export async function createCaptureFromExtraction(input: {
 
   try {
     await applyRoutingForCapture(supabase, captureId);
-  } catch {
+  } catch (error) {
     // Routing is best-effort — items remain pending without suggestions.
+    console.error("Routing suggestions failed for capture", captureId, error);
   }
 
   return captureId;
@@ -456,8 +457,9 @@ export async function updateExtractedItem(
   if (patch.assignedToId !== undefined) {
     try {
       await recordReassignment(supabase, itemId, patch.assignedToId);
-    } catch {
+    } catch (error) {
       // Telemetry is best-effort.
+      console.error("Could not record reassignment telemetry for item", itemId, error);
     }
   }
 }

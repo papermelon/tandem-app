@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { getErrorMessage } from "@/lib/error-message";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 import type { CareRecipient } from "@/lib/types";
 
@@ -44,7 +45,8 @@ export async function PATCH(
     }
 
     return NextResponse.json({ persisted: true });
-  } catch {
-    return NextResponse.json({ error: "Could not update care recipient" }, { status: 500 });
+  } catch (error) {
+    console.error("Failed to update care recipient", error);
+    return NextResponse.json({ error: getErrorMessage(error, "Could not update care recipient") }, { status: 500 });
   }
 }

@@ -24,7 +24,8 @@ export async function applyRoutingForCapture(
     .eq("id", captureId)
     .maybeSingle();
 
-  if (captureResult.error || !captureResult.data?.care_circle_id) return;
+  if (captureResult.error) throw captureResult.error;
+  if (!captureResult.data?.care_circle_id) return;
   const careCircleId = captureResult.data.care_circle_id as string;
 
   const [itemsResult, usersResult, tasksResult, circleResult] = await Promise.all([
@@ -47,7 +48,10 @@ export async function applyRoutingForCapture(
       .maybeSingle()
   ]);
 
-  if (itemsResult.error || usersResult.error || tasksResult.error) return;
+  if (itemsResult.error) throw itemsResult.error;
+  if (usersResult.error) throw usersResult.error;
+  if (tasksResult.error) throw tasksResult.error;
+  if (circleResult.error) throw circleResult.error;
 
   const items = (itemsResult.data ?? []) as ExtractedItemRow[];
   const taskItems = items.filter((item) => item.item_type === "task" || item.item_type === "appointment");
@@ -110,7 +114,8 @@ export async function applyRoutingForCapture(
       patch.assigned_to_id = chosenId;
     }
 
-    await supabase.from("extracted_items").update(patch).eq("id", item.id);
+    const updateResult = await supabase.from("extracted_items").update(patch).eq("id", item.id);
+    if (updateResult.error) throw updateResult.error;
 
     decisionRows.push({
       care_circle_id: careCircleId,
@@ -123,7 +128,8 @@ export async function applyRoutingForCapture(
   }
 
   if (decisionRows.length > 0) {
-    await supabase.from("routing_decisions").insert(decisionRows);
+    const insertResult = await supabase.from("routing_decisions").insert(decisionRows);
+    if (insertResult.error) throw insertResult.error;
   }
 }
 
@@ -132,7 +138,7 @@ export async function recordReassignment(
   extractedItemId: string,
   newAssigneeId: string | null
 ): Promise<void> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("routing_decisions")
     .select("id, chosen_member_id, decided_at, accepted, reassigned_within_4h")
     .eq("extracted_item_id", extractedItemId)
@@ -140,13 +146,14 @@ export async function recordReassignment(
     .limit(1)
     .maybeSingle();
 
+  if (error) throw error;
   if (!data) return;
 
   const decidedAt = Date.parse(data.decided_at as string);
   const elapsedHours = Number.isFinite(decidedAt) ? (Date.now() - decidedAt) / 3_600_000 : Infinity;
   const accepted = newAssigneeId === data.chosen_member_id;
 
-  await supabase
+  const updateResult = await supabase
     .from("routing_decisions")
     .update({
       accepted,
@@ -154,4 +161,6 @@ export async function recordReassignment(
       resolved_at: new Date().toISOString()
     })
     .eq("id", data.id as string);
+
+  if (updateResult.error) throw updateResult.error;
 }

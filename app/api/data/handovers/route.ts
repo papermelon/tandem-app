@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { getErrorMessage } from "@/lib/error-message";
 import { persistHandover } from "@/lib/supabase/mutations";
 import type { Handover } from "@/lib/types";
 
@@ -14,7 +15,8 @@ export async function POST(request: Request) {
 
     const persisted = await persistHandover(handover);
     return NextResponse.json({ persisted });
-  } catch {
-    return NextResponse.json({ error: "Could not persist handover" }, { status: 500 });
+  } catch (error) {
+    console.error("Failed to persist handover", error);
+    return NextResponse.json({ error: getErrorMessage(error, "Could not persist handover") }, { status: 500 });
   }
 }

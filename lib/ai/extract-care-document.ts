@@ -77,7 +77,8 @@ export async function extractCareText({ text, context }: ExtractCareTextInput): 
       { type: "input_text", text: careContext(context) },
       { type: "input_text", text: `Forwarded message:\n\n${trimmed}` }
     ]);
-  } catch {
+  } catch (error) {
+    console.error("Care text extraction failed; falling back to mock", error);
     return { result: mockExtraction(), mode: "mock", reason: "openai_error" };
   }
 }
@@ -125,11 +126,14 @@ export async function extractCareDocument({
     }
 
     return await parseCareContent(content);
-  } catch {
+  } catch (error) {
+    console.error("Care document extraction failed; falling back to mock", error);
     return { result: mockExtraction(), mode: "mock", reason: "openai_error" };
   } finally {
     if (uploadedOpenAIFileId) {
-      void client.files.delete(uploadedOpenAIFileId).catch(() => undefined);
+      void client.files.delete(uploadedOpenAIFileId).catch((error) => {
+        console.warn("Could not delete temporary OpenAI file", uploadedOpenAIFileId, error);
+      });
     }
   }
 }

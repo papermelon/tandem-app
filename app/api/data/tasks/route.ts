@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { getErrorMessage } from "@/lib/error-message";
 import { persistTasks } from "@/lib/supabase/mutations";
 import type { Task } from "@/lib/types";
 
@@ -14,7 +15,8 @@ export async function POST(request: Request) {
 
     const persisted = await persistTasks(tasks);
     return NextResponse.json({ persisted });
-  } catch {
-    return NextResponse.json({ error: "Could not persist tasks" }, { status: 500 });
+  } catch (error) {
+    console.error("Failed to persist tasks", error);
+    return NextResponse.json({ error: getErrorMessage(error, "Could not persist tasks") }, { status: 500 });
   }
 }

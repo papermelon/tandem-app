@@ -99,7 +99,8 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ result: parsedOutput<CareHistoryChatResult>(response), mode: "openai" });
-  } catch {
+  } catch (error) {
+    console.error("Care history chat failed; falling back to mock", error);
     return NextResponse.json({ result: mockAnswer(question, timeline), mode: "mock" });
   }
 }

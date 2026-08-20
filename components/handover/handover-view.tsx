@@ -99,6 +99,7 @@ export function HandoverView() {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(handover));
     } catch {
+      // best-effort; localStorage may be unavailable
     }
   }, [handover, storageKey]);
 
@@ -251,6 +252,7 @@ export function HandoverView() {
     try {
       window.localStorage.removeItem(storageKey);
     } catch {
+      // best-effort; localStorage may be unavailable
     }
   }
 
