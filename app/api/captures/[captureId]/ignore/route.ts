@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { ignoreCapture } from "@/lib/captures";
+import { getErrorMessage } from "@/lib/error-message";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ ca
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "Could not ignore capture." },
+      { ok: false, error: getErrorMessage(error, "Could not ignore capture.") },
       { status: 500 }
     );
   }

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 
+import { requireAuthenticatedUser } from "@/lib/supabase/auth";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -26,25 +27,14 @@ async function botUsername() {
 }
 
 export async function POST(request: Request) {
-  const supabase = createSupabaseAdmin();
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase is not configured" }, { status: 503 });
-  }
-
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) {
-    return NextResponse.json({ error: "Missing bearer token" }, { status: 401 });
-  }
-
-  const { data: authData, error: authError } = await supabase.auth.getUser(token);
-  if (authError || !authData.user) {
-    return NextResponse.json({ error: "Invalid session" }, { status: 401 });
-  }
+  const session = await requireAuthenticatedUser(request, createSupabaseAdmin());
+  if ("error" in session) return session.error;
+  const { supabase, user } = session;
 
   const profileResult = await supabase
     .from("users")
     .select("id")
-    .eq("auth_user_id", authData.user.id)
+    .eq("auth_user_id", user.id)
     .maybeSingle();
 
   if (profileResult.error) {

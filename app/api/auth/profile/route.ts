@@ -1,17 +1,10 @@
 import { NextResponse } from "next/server";
 
+import { requireAuthenticatedUser } from "@/lib/supabase/auth";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { getInitials, getUserDisplayName } from "@/lib/user-utils";
 
 export const runtime = "nodejs";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "C";
-}
 
 export async function POST(request: Request) {
   const supabase = createSupabaseAdmin();
@@ -19,27 +12,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ mode: "mock" });
   }
 
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) {
-    return NextResponse.json({ error: "Missing bearer token" }, { status: 401 });
-  }
-
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) {
-    return NextResponse.json({ error: "Invalid session" }, { status: 401 });
-  }
+  const session = await requireAuthenticatedUser(request, supabase);
+  if ("error" in session) return session.error;
 
   const body = (await request.json().catch(() => ({}))) as { name?: string };
   const displayName =
     body.name?.trim() ||
-    (typeof data.user.user_metadata?.name === "string" ? data.user.user_metadata.name.trim() : "") ||
-    data.user.email?.split("@")[0] ||
-    "Caregiver";
+    getUserDisplayName(session.user);
 
   const existing = await supabase
     .from("users")
     .select("id, name, role, avatar, phone, is_default_caregiver")
-    .eq("auth_user_id", data.user.id)
+    .eq("auth_user_id", session.user.id)
     .maybeSingle();
 
   if (existing.error) {
@@ -53,11 +37,11 @@ export async function POST(request: Request) {
   const inserted = await supabase
     .from("users")
     .insert({
-      id: `user-${data.user.id.slice(0, 8)}`,
-      auth_user_id: data.user.id,
+      id: `user-${session.user.id.slice(0, 8)}`,
+      auth_user_id: session.user.id,
       name: displayName,
       role: "Family caregiver",
-      avatar: initials(displayName),
+      avatar: getInitials(displayName),
       is_default_caregiver: true,
     })
     .select("id, name, role, avatar, phone, is_default_caregiver")

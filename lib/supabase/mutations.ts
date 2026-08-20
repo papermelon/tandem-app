@@ -1,10 +1,22 @@
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { dropUndefined } from "@/lib/supabase/rows";
 import type { DocumentRecord, Handover, Task, TimelineItem } from "@/lib/types";
 
 const CARE_CIRCLE_ID = "circle-mum";
 
-function dropUndefined<T extends Record<string, unknown>>(value: T) {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
+export function taskToRow(task: Partial<Task>, includeId = false) {
+  return dropUndefined({
+    ...(includeId ? { id: task.id } : {}),
+    title: task.title,
+    category: task.category,
+    assignee_id: task.assigneeId,
+    due_date: task.dueDate,
+    status: task.status,
+    priority: task.priority,
+    linked_record_id: task.linkedRecordId,
+    linked_timeline_id: task.linkedTimelineId,
+    notes: task.notes
+  });
 }
 
 export async function persistDocument(document: DocumentRecord) {
@@ -34,21 +46,7 @@ export async function persistTasks(tasks: Task[]) {
   if (!supabase) return false;
 
   const { error } = await supabase.from("tasks").upsert(
-    tasks.map((task) =>
-      dropUndefined({
-        id: task.id,
-        care_circle_id: CARE_CIRCLE_ID,
-        title: task.title,
-        category: task.category,
-        assignee_id: task.assigneeId,
-        due_date: task.dueDate,
-        status: task.status,
-        priority: task.priority,
-        linked_record_id: task.linkedRecordId,
-        linked_timeline_id: task.linkedTimelineId,
-        notes: task.notes
-      })
-    )
+    tasks.map((task) => ({ care_circle_id: CARE_CIRCLE_ID, ...taskToRow(task, true) }))
   );
 
   if (error) throw error;
@@ -62,18 +60,7 @@ export async function updatePersistedTask(taskId: string, patch: Partial<Task>) 
   const { error } = await supabase
     .from("tasks")
     .update(
-      dropUndefined({
-        title: patch.title,
-        category: patch.category,
-        assignee_id: patch.assigneeId,
-        due_date: patch.dueDate,
-        status: patch.status,
-        priority: patch.priority,
-        linked_record_id: patch.linkedRecordId,
-        linked_timeline_id: patch.linkedTimelineId,
-        notes: patch.notes,
-        updated_at: new Date().toISOString()
-      })
+      { ...taskToRow(patch), updated_at: new Date().toISOString() }
     )
     .eq("id", taskId);
 

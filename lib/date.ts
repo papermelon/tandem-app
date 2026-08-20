@@ -34,3 +34,10 @@ export function formatRelative(value: string) {
   if (diffDays < -1 && diffDays > -7) return `${Math.abs(diffDays)} days ago`;
   return formatDay(value);
 }
+
+export function formatRemaining(ms: number) {
+  if (ms <= 0) return "Expired";
+  const mins = Math.floor(ms / 60000);
+  const secs = Math.floor((ms % 60000) / 1000);
+  return `${mins}m ${secs.toString().padStart(2, "0")}s`;
+}

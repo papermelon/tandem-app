@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { createSupabaseAdmin } from "@/lib/supabase/server";
+import { dropUndefined } from "@/lib/supabase/rows";
 import type { CareRecipient } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -21,8 +22,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Missing care recipient patch" }, { status: 400 });
     }
 
-    const row = Object.fromEntries(
-      Object.entries({
+    const row = dropUndefined({
         name: patch.name,
         age: patch.age,
         context: patch.context,
@@ -31,8 +31,7 @@ export async function PATCH(
         country: patch.country,
         phone: patch.phone,
         care_profile: patch.careProfile,
-      }).filter(([, value]) => value !== undefined),
-    );
+      });
 
     const { error } = await supabase
       .from("care_recipients")

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { updateExtractedItem } from "@/lib/captures";
+import { getErrorMessage } from "@/lib/error-message";
 
 export const runtime = "nodejs";
 
@@ -15,7 +16,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ it
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "Could not update item." },
+      { ok: false, error: getErrorMessage(error, "Could not update item.") },
       { status: 500 }
     );
   }
