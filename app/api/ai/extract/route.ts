@@ -40,12 +40,14 @@ export async function POST(request: Request) {
         upsert: true
       });
       if (error) {
+        console.error("Document storage upload failed; continuing without storage path", error);
         storagePath = undefined;
       }
     }
 
     return NextResponse.json({ ...extraction, storagePath });
-  } catch {
+  } catch (error) {
+    console.error("Document extraction failed; falling back to mock", error);
     return NextResponse.json({ result: mockExtraction(), mode: "mock" });
   }
 }

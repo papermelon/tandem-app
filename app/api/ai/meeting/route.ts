@@ -39,7 +39,8 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ result: parsedOutput<MeetingResult>(response), mode: "openai" });
-  } catch {
+  } catch (error) {
+    console.error("Meeting summary generation failed; falling back to mock", error);
     return NextResponse.json({ result: mockMeeting(), mode: "mock" });
   }
 }

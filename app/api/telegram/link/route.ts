@@ -19,8 +19,13 @@ async function botUsername() {
   try {
     const response = await fetch(`https://api.telegram.org/bot${token}/getMe`, { cache: "no-store" });
     const payload = (await response.json()) as { ok?: boolean; result?: { username?: string } };
-    return payload.ok ? payload.result?.username ?? "" : "";
-  } catch {
+    if (!payload.ok) {
+      console.error("Telegram getMe failed; bot username unavailable");
+      return "";
+    }
+    return payload.result?.username ?? "";
+  } catch (error) {
+    console.error("Telegram getMe failed; bot username unavailable", error);
     return "";
   }
 }

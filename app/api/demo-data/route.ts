@@ -143,7 +143,8 @@ export async function GET() {
     };
 
     return NextResponse.json({ data, mockMode: false });
-  } catch {
+  } catch (error) {
+    console.error("Could not load live demo data; falling back to seed data", error);
     return NextResponse.json({ data: createSeedData(), mockMode: true });
   }
 }

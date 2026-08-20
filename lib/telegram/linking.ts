@@ -46,7 +46,8 @@ export async function getTelegramLink(
     .eq("telegram_user_id", id)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error) throw error;
+  if (!data) return null;
 
   const row = data as TelegramUserRow;
   if (!row.user_id || !row.default_care_circle_id) return null;
@@ -58,7 +59,8 @@ export async function getTelegramLink(
     .eq("care_circle_id", row.default_care_circle_id)
     .maybeSingle();
 
-  if (membership.error || !membership.data) return null;
+  if (membership.error) throw membership.error;
+  if (!membership.data) return null;
 
   let recipientName: string | undefined;
   if (row.default_care_recipient_id) {
@@ -96,7 +98,8 @@ export async function linkTelegramUserFromToken(
     .eq("token", trimmed)
     .maybeSingle();
 
-  if (error || !data) {
+  if (error) throw error;
+  if (!data) {
     return { ok: false as const, text: "That Telegram link is not valid. Please create a new one in Tandem." };
   }
 
@@ -116,7 +119,8 @@ export async function linkTelegramUserFromToken(
     .eq("care_circle_id", row.care_circle_id)
     .maybeSingle();
 
-  if (membership.error || !membership.data) {
+  if (membership.error) throw membership.error;
+  if (!membership.data) {
     return { ok: false as const, text: "This Tandem account is not a member of that care circle." };
   }
 
@@ -142,10 +146,14 @@ export async function linkTelegramUserFromToken(
   );
 
   if (upsertError) {
+    console.error("Could not link Telegram user", upsertError);
     return { ok: false as const, text: "Tandem could not link Telegram yet. Please try again." };
   }
 
-  await supabase.from("telegram_link_tokens").update({ used_at: now }).eq("token", trimmed);
+  const tokenUpdate = await supabase.from("telegram_link_tokens").update({ used_at: now }).eq("token", trimmed);
+  if (tokenUpdate.error) {
+    console.error("Could not mark Telegram link token as used", tokenUpdate.error);
+  }
 
   let recipientName: string | undefined;
   if (row.care_recipient_id) {

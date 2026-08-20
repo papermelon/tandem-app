@@ -93,14 +93,19 @@ async function readSupabaseAccessToken() {
 }
 
 async function persistJson(path: string, body: unknown, method = "POST") {
+  // Supabase writes are best-effort from the demo client. The local state remains usable offline.
   try {
-    await fetch(path, {
+    const response = await fetch(path, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     });
-  } catch {
-    // Supabase writes are best-effort from the demo client. The local state remains usable offline.
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      console.error(`Persist to ${path} failed (${response.status})`, payload.error ?? "");
+    }
+  } catch (error) {
+    console.error(`Persist to ${path} failed`, error);
   }
 }
 

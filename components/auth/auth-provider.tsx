@@ -204,8 +204,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 }
 
 async function bootstrapSupabaseProfile(accessToken: string, name: string) {
+  // Auth still works if profile bootstrap is unavailable; demo data remains usable.
   try {
-    await fetch("/api/auth/profile", {
+    const response = await fetch("/api/auth/profile", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -213,8 +214,12 @@ async function bootstrapSupabaseProfile(accessToken: string, name: string) {
       },
       body: JSON.stringify({ name }),
     });
-  } catch {
-    // Auth still works if profile bootstrap is unavailable; demo data remains usable.
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      console.error(`Profile bootstrap failed (${response.status})`, payload.error ?? "");
+    }
+  } catch (error) {
+    console.error("Profile bootstrap failed", error);
   }
 }
 

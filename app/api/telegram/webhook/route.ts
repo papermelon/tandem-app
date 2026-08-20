@@ -283,7 +283,9 @@ export async function POST(request: Request) {
       await sendTelegramMessage({
         chatId,
         text: "I could not process that item yet. Please check Tandem configuration and try again."
-    }).catch(() => undefined);
+      }).catch((sendError) => {
+        console.error("Could not notify Telegram chat about the failure", sendError);
+      });
     }
     return NextResponse.json({ ok: false, error: getErrorMessage(error, "Telegram webhook failed.") });
   }

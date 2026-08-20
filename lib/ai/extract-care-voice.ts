@@ -65,7 +65,8 @@ export async function extractCareVoice({ text = "", file }: ExtractCareVoiceInpu
     });
 
     return { result: parsedOutput<VoiceResult>(response), mode: "openai" };
-  } catch {
+  } catch (error) {
+    console.error("Care voice extraction failed; falling back to mock", error);
     return { result: mockVoice(text), mode: "mock", reason: "openai_error" };
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { getErrorMessage } from "@/lib/error-message";
 import { updatePersistedTask } from "@/lib/supabase/mutations";
 import type { Task } from "@/lib/types";
 
@@ -15,7 +16,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
 
     const persisted = await updatePersistedTask(taskId, patch);
     return NextResponse.json({ persisted });
-  } catch {
-    return NextResponse.json({ error: "Could not update task" }, { status: 500 });
+  } catch (error) {
+    console.error("Failed to update task", error);
+    return NextResponse.json({ error: getErrorMessage(error, "Could not update task") }, { status: 500 });
   }
 }
